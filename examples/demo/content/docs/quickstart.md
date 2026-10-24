@@ -1,0 +1,71 @@
+---
+title: "Quickstart"
+fragment: content
+weight: 10
+description: "Add siteman to a devenv repo and run your first build."
+summary: "Import the module, create a site, and preview your first Markdown page."
+---
+
+## Import the module
+
+Add siteman to `devenv.yaml` in your repo:
+
+```yaml
+inputs:
+  nixpkgs:
+    url: github:cachix/devenv-nixpkgs/rolling
+  siteman:
+    url: github:bullish-design/siteman
+    flake: false
+imports:
+  - siteman/module
+```
+
+## Create the site
+
+Enter the shell. It puts a pinned Hugo and the `siteman-*` commands on your
+`PATH`.
+
+```bash
+devenv shell
+siteman-init
+```
+
+`siteman-init` creates `.siteman/`, a `content/posts/` folder with one example
+post, and `.gitignore` entries for build output.
+
+## Write and preview
+
+Create a post, then start the live-reload server:
+
+```bash
+siteman-new posts/my-first-post
+siteman-serve
+```
+
+New posts start as drafts. `siteman-serve` shows drafts and future-dated posts.
+Set `draft: false` in the front matter to publish a post.
+
+## Build and check
+
+```bash
+siteman-build
+siteman-check
+```
+
+`siteman-build` writes the site to `public/`. `siteman-check` lints the content,
+builds the site, and checks the links.
+
+## What the repo looks like
+
+```text
+my-site/
+├── devenv.yaml
+├── content/
+├── static/
+├── assets/
+├── public/        (build output, ignored by Git)
+└── .siteman/      (Hugo setup)
+```
+
+Next, read the [command reference](../commands/).

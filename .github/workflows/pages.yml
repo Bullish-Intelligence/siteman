@@ -1,0 +1,84 @@
+# Deploys the live example site (examples/demo) to GitHub Pages.
+# Adapted from the file that `siteman-init --deploy=github-pages` writes:
+# the build runs inside examples/demo, and the demo imports the module from
+# this checkout (../../module), so the site always uses the current module code.
+# Set Settings → Pages → Build and deployment → Source = "GitHub Actions".
+name: Deploy example site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "module/**"
+      - "examples/demo/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: examples/demo
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure Cachix
+        uses: cachix/cachix-action@v17
+        with:
+          name: devenv
+
+      - name: Install devenv
+        run: nix profile install nixpkgs#devenv
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v6
+
+      # Generate siteman's hidden config and copied fallback theme.
+      - name: Scaffold the site
+        run: devenv shell -- siteman-init
+
+      # Use the pinned theme snapshot from the offline theme matrix.
+      - name: Use the vendored Syna snapshot
+        run: ln -s ../themed/_vendor _vendor
+
+      - name: Check the site
+        run: devenv shell -- siteman-check
+
+      - name: Build with siteman
+        run: devenv shell -- siteman-build --cleanDestinationDir --baseURL "${{ steps.pages.outputs.base_url }}/"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./examples/demo/public
+          include-hidden-files: true
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

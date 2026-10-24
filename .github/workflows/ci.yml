@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: offline (devenv test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+
+      # Pull the PUBLIC devenv binary cache (no token needed to pull; a token is
+      # only required to PUSH). With cache.nixos.org already configured by
+      # install-nix-action, hugo/vale/htmltest/etc. substitute from binaries
+      # instead of being compiled.
+      - uses: cachix/cachix-action@v17
+        with:
+          name: devenv
+
+      - name: Install devenv
+        run: nix profile install nixpkgs#devenv
+
+      # The offline gate: enterTest -> ci. Runs the working-tree module against
+      # examples/demo (fmt-check + shellcheck + Syna build + siteman-check).
+      # Fully offline at runtime; the only network use above is Nix substitution.
+      - name: Run the offline CI gate
+        run: devenv test

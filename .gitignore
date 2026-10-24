@@ -1,0 +1,54 @@
+# devenv and direnv state
+.devenv*
+.direnv/
+.envrc
+# Track the root lock: it pins the dev and CI toolchain.
+# Every other devenv.lock (for example in examples/) stays ignored.
+!/devenv.lock
+
+# Local identity link (idman). It stays untracked.
+/devenv.local.nix
+
+# Nix build output
+/result
+/result-*
+
+# Hugo and siteman build output
+public/
+resources/_gen/
+.hugo_build.lock
+.siteman/
+/tmp/.htmltest/
+
+# Local secrets and logs
+.env
+*.log
+
+# Editor and OS files
+*.swp
+*~
+.DS_Store
+
+# The importable module must always be tracked, even if a rule above changes.
+!module/
+!module/**
+
+# Agent files: AGENTS.md and CLAUDE.md stay tracked.
+# Only .agents/skills/ is tracked inside .agents/. The rest is tool state.
+.agents/**
+!.agents/skills/
+!.agents/skills/**
+!AGENTS.md
+!CLAUDE.md
+
+# Machine-local links and state (the central devman link plane, linkman, gitman).
+# Write a link name with no trailing slash: a trailing slash does not match a symlink.
+.devenv.flake.nix
+.agents
+.claude
+.loci
+.devman
+.gitman
+.worktrees
+.jj/
+# devenv.lock and uv.lock stay tracked. Testee needs both.

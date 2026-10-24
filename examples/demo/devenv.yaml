@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://devenv.sh/devenv.schema.json
+#
+# Example consumer used to test siteman locally. It imports the module by local
+# relative path; a real consumer imports it from the published input instead:
+#
+#   inputs:
+#     siteman:
+#       url: github:bullish-design/siteman
+#       flake: false
+#   imports:
+#     - siteman/module
+inputs:
+  nixpkgs:
+    url: github:cachix/devenv-nixpkgs/rolling
+imports:
+  - ../../module

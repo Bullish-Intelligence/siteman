@@ -1,0 +1,55 @@
+# Site settings for the live demo. Hugo merges this file over .siteman/hugo.toml.
+# siteman-init --force refreshes .siteman/hugo.toml, so keep demo settings here.
+# The deploy workflow overrides baseURL with the GitHub Pages value.
+title = "siteman"
+
+# The live demo uses Syna. Its pinned release needs the local Hugo overrides.
+theme = ["github.com/okkur/syna", "siteman-default"]
+layoutDir = "syna-compat/layouts"
+
+[taxonomies]
+  tag      = "tags"
+  category = ""
+
+[params]
+  description = "siteman is a devenv module that builds a Hugo site from plain files."
+  footer = "Built with [siteman](https://github.com/Bullish-Design/siteman) and Hugo."
+
+[params.colors]
+  primary = "#007f86"
+  secondary = "#aebfc2"
+  dark = "#17272b"
+  light = "#f7f9fa"
+
+[params.style]
+  background = "light"
+
+[[menus.main]]
+  name    = "Docs"
+  pageRef = "/docs"
+  weight  = 10
+
+[[menus.main]]
+  name    = "Blog"
+  pageRef = "/posts"
+  weight  = 20
+
+[[menus.main]]
+  name    = "Tags"
+  pageRef = "/tags"
+  weight  = 30
+
+[[menus.main]]
+  name    = "About"
+  pageRef = "/about"
+  weight  = 40
+
+[[menus.footer]]
+  name    = "Quickstart"
+  pageRef = "/docs/quickstart"
+  weight  = 10
+
+[[menus.footer]]
+  name   = "GitHub"
+  url    = "https://github.com/Bullish-Design/siteman"
+  weight = 20

@@ -1,0 +1,51 @@
+name: Themed integration
+
+# Networked theme-matrix integration test (PaperMod / hugo-coder / Syna / terminal).
+# Deliberately NOT run on pull_request: upstream themes resolve as moving
+# pseudo-versions, so this is non-deterministic and must never block a merge.
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: themed-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  themed:
+    name: theme matrix (network)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+
+      - uses: cachix/cachix-action@v17
+        with:
+          name: devenv
+
+      - name: Install devenv
+        run: nix profile install nixpkgs#devenv
+
+      # Drop the committed _vendor/ snapshot so the matrix resolves themes LIVE
+      # (Hugo modules via Go's proxy / GitHub, anonymous) instead of building
+      # offline from the pin. This is the whole point of the scheduled job:
+      # catch the day an upstream theme changes and breaks siteman. The deletion
+      # is ephemeral (never committed back).
+      - name: Drop the vendored snapshot (force live theme resolution)
+        run: rm -rf examples/themed/_vendor
+
+      # Builds the demo against each theme, asserting siteman-default coexists
+      # and a .siteman/layouts/ override wins. Needs network.
+      - name: Build the demo against the real theme matrix
+        run: devenv shell -- ci-themed

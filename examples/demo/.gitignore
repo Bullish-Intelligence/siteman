@@ -1,0 +1,13 @@
+# The demo tracks its Hugo config, Syna pin, compatibility layouts, and content.
+# siteman-init / siteman-build generate the remaining site files.
+/.siteman/
+/static/
+/assets/
+/public/
+/.devenv*
+/devenv.lock
+/.hugo_build.lock
+# siteman
+/.siteman/resources/
+/.siteman/.cache/
+/tmp/.htmltest/
