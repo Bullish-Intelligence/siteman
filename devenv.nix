@@ -76,7 +76,7 @@
     actionlint .github/workflows/*.yml
 
     echo "── command tests ──"
-    for t in test-check test-init-new test-publishdir test-deploy-checks test-cli; do
+    for t in test-check test-init-new test-publishdir test-deploy-checks test-cli test-extensions; do
       echo "· $t"
       bash "tests/$t.sh"
     done

@@ -25,13 +25,29 @@ siteman_find_root() {
   return 1
 }
 
+# Print the Hugo --config value: the generated extension files first, then the
+# site config last. Hugo merges a comma list in order and a later file wins, so
+# the site config wins every conflict. Extension files sort by extension name.
+# A site with no extensions gets the site config alone.
+siteman_config_list() {
+  local list="" f
+  if [ -n "${SITEMAN_EXTENSIONS_DIR:-}" ] && [ -d "$SITEMAN_EXTENSIONS_DIR/hugo.d" ]; then
+    for f in "$SITEMAN_EXTENSIONS_DIR"/hugo.d/*.toml; do
+      [ -e "$f" ] || continue
+      list="$list$f,"
+    done
+  fi
+  printf '%s%s\n' "$list" "$SITEMAN_CONFIG"
+}
+
 # Run Hugo from the site root with the hidden config injected. Hugo requires an
 # absolute cache dir, so it is resolved from the (known) root here rather than
 # via a relative env var.
 siteman_hugo() {
-  local root
+  local root config
   root="$(siteman_find_root)" || return 1
-  (cd "$root" && HUGO_CACHEDIR="$root/.siteman/.cache" hugo --config "$SITEMAN_CONFIG" "$@")
+  config="$(siteman_config_list)"
+  (cd "$root" && HUGO_CACHEDIR="$root/.siteman/.cache" hugo --config "$config" "$@")
 }
 
 # Print the publish directory exactly as Hugo reports it (relative to the site
@@ -154,4 +170,156 @@ siteman_sync() {
     # the underlying `go get` and error out.
     siteman_hugo mod tidy || exit 1
   )
+}
+
+# --- Hugo version ------------------------------------------------------------
+
+# Fail unless Hugo is extended and at least the min_version of the shipped theme.
+# The theme file is the one place that holds the number.
+siteman_require_hugo() {
+  local theme_file min out ver lowest
+  theme_file="$SITEMAN_ROOT/templates/theme/siteman-default/theme.toml"
+  min="$(sed -nE 's/^min_version[[:space:]]*=[[:space:]]*"([0-9.]+)".*/\1/p' "$theme_file" 2>/dev/null | head -n 1)"
+  if ! out="$(hugo version 2>/dev/null)"; then
+    echo "siteman: cannot run 'hugo version'. Install Hugo (extended) ${min:-0.158.0} or newer." >&2
+    return 1
+  fi
+  case "$out" in
+    *extended*) ;;
+    *)
+      echo "siteman: Hugo is not the extended build ($out). Install Hugo extended." >&2
+      return 1
+      ;;
+  esac
+  [ -n "$min" ] || return 0
+  ver="$(printf '%s\n' "$out" | sed -nE 's/^hugo v([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n 1)"
+  if [ -z "$ver" ]; then
+    echo "siteman: cannot read the Hugo version from '$out'." >&2
+    return 1
+  fi
+  lowest="$(printf '%s\n%s\n' "$min" "$ver" | sort -V | head -n 1)"
+  if [ "$lowest" != "$min" ]; then
+    echo "siteman: Hugo $ver is too old. siteman needs Hugo $min or newer (extended)." >&2
+    return 1
+  fi
+}
+
+# --- Extensions ----------------------------------------------------------------
+#
+# A devenv extension (options.siteman.extensions) renders into a store directory
+# that SITEMAN_EXTENSIONS_DIR names:
+#   hooks.d/<name>/<stage>      executable hook for one stage
+#   hugo.d/<name>.toml          extra Hugo config
+#   themes.d/<name>/<theme>/    Hugo theme components
+#   gitignore.d/<name>          extra .gitignore lines
+# A site without extensions has no such variable, and every function here
+# does nothing.
+
+# Print the names of the extension theme components, one per line, in the order
+# of the theme list: by extension name, then by theme name.
+siteman_ext_theme_names() {
+  local d
+  [ -n "${SITEMAN_EXTENSIONS_DIR:-}" ] || return 0
+  for d in "$SITEMAN_EXTENSIONS_DIR"/themes.d/*/*/; do
+    [ -d "$d" ] || continue
+    basename "$d"
+  done
+}
+
+# Copy the extension themes into $1/.siteman/themes. Never overwrite a file.
+siteman_ext_copy_themes() {
+  local root="$1" d
+  [ -n "${SITEMAN_EXTENSIONS_DIR:-}" ] || return 0
+  for d in "$SITEMAN_EXTENSIONS_DIR"/themes.d/*/*/; do
+    [ -d "$d" ] || continue
+    siteman_copy_missing "${d%/}" "$root/.siteman/themes/$(basename "$d")"
+  done
+}
+
+# Print the extra .gitignore lines of all extensions.
+siteman_ext_gitignore_lines() {
+  local f
+  [ -n "${SITEMAN_EXTENSIONS_DIR:-}" ] || return 0
+  for f in "$SITEMAN_EXTENSIONS_DIR"/gitignore.d/*; do
+    [ -f "$f" ] || continue
+    cat "$f"
+    printf '\n'
+  done
+}
+
+# Warn when an extension theme is missing from the site. The check is advisory.
+siteman_ext_preflight() {
+  local root name
+  [ -n "${SITEMAN_EXTENSIONS_DIR:-}" ] || return 0
+  root="$(siteman_find_root)" || return 1
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    if [ ! -d "$root/.siteman/themes/$name" ]; then
+      echo "siteman: warning: extension theme '$name' is not in .siteman/themes/; run 'siteman-init --force' to copy it" >&2
+    elif ! grep -v '^[[:space:]]*#' "$root/$SITEMAN_CONFIG" | grep -qF "\"$name\""; then
+      echo "siteman: warning: extension theme '$name' is not in the theme list of $SITEMAN_CONFIG" >&2
+    fi
+  done < <(siteman_ext_theme_names)
+}
+
+# Check the toolchain before work: Hugo version, then extension themes.
+siteman_preflight() {
+  siteman_require_hugo || return 1
+  siteman_ext_preflight
+}
+
+# Run the hook of every extension for one stage: init, pre-build, post-build,
+# check, or clean. Hooks run in extension-name order, in the site root, with:
+#   SITEMAN_ROOT          the siteman module directory
+#   SITEMAN_SITE_ROOT     the site root
+#   SITEMAN_PUBLISH_DIR   the publish directory, absolute, as Hugo resolves it
+#   SITEMAN_STAGE         the stage name
+#   SITEMAN_EXT_DIR       the state directory of the extension (.siteman/ext/<name>)
+#   SITEMAN_EXT_NAME      the extension name
+# The stages "check" and "clean" run every hook and return 1 if any hook failed.
+# The other stages stop at the first failing hook. Return 0 when no hook exists.
+siteman_run_hooks() {
+  local stage="$1" hooks_dir hook name root pub ext_dir hrc failed=0
+  local -a hooks=()
+  case "$stage" in
+    init | pre-build | post-build | check | clean) ;;
+    *)
+      echo "siteman: unknown hook stage '$stage'" >&2
+      return 2
+      ;;
+  esac
+  [ -n "${SITEMAN_EXTENSIONS_DIR:-}" ] || return 0
+  hooks_dir="$SITEMAN_EXTENSIONS_DIR/hooks.d"
+  for hook in "$hooks_dir"/*/"$stage"; do
+    [ -e "$hook" ] && hooks+=("$hook")
+  done
+  [ "${#hooks[@]}" -gt 0 ] || return 0
+
+  root="$(siteman_find_root)" || return 1
+  if ! pub="$(siteman_publish_path)"; then
+    echo "siteman: could not read publishDir; assuming 'public'" >&2
+    pub="$root/public"
+  fi
+
+  for hook in "${hooks[@]}"; do
+    name="$(basename "$(dirname "$hook")")"
+    ext_dir="$root/.siteman/ext/$name"
+    mkdir -p "$ext_dir"
+    echo "siteman: [$stage] extension '$name'"
+    hrc=0
+    (
+      export SITEMAN_SITE_ROOT="$root" SITEMAN_PUBLISH_DIR="$pub" SITEMAN_STAGE="$stage"
+      export SITEMAN_EXT_DIR="$ext_dir" SITEMAN_EXT_NAME="$name"
+      cd "$root" && exec "$hook"
+    ) || hrc=$?
+    if [ "$hrc" -ne 0 ]; then
+      echo "siteman: extension '$name' failed at stage '$stage' (exit $hrc)" >&2
+      failed=1
+      case "$stage" in
+        check | clean) ;;
+        *) return 1 ;;
+      esac
+    fi
+  done
+  return "$failed"
 }

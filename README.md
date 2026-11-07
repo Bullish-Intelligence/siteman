@@ -17,9 +17,13 @@ README is the reference.
 ## Requirements
 
 - [devenv](https://devenv.sh) 2.x, with Nix. This repo is tested with devenv 2.4.0.
-- A Hugo version of 0.158 or newer. The consumer's `nixpkgs` lock sets the Hugo
-  version, not siteman. Use 0.158 or newer: the default theme reads
-  `.Site.Language.Locale`, which older versions lack.
+- The extended build of Hugo, version 0.158 or newer. The consumer's `nixpkgs`
+  lock sets the Hugo version, not siteman. The default theme reads
+  `.Site.Language.Locale`, which older versions lack. `siteman-build`,
+  `siteman-serve`, and `siteman-check` read `min_version` from the theme file
+  `module/templates/theme/siteman-default/theme.toml`. They stop with a clear
+  message when Hugo is older or is not extended. There is no upper limit.
+  siteman is tested with Hugo 0.162.1.
 - Network access on the first fetch of a theme module. A themeless site and a
   vendored site build offline.
 
@@ -70,13 +74,18 @@ siteman-check       # lint markdown + check for broken links
 | `siteman-serve` | Live-reload dev server.                                      |
 | `siteman-build` | Production build into `public/`.                             |
 | `siteman-sync`  | Fetch theme modules declared in config (auto-run by serve/build). |
-| `siteman-clean` | Remove `public/`, `.siteman/resources/`, `.siteman/.cache/`, and `.hugo_build.lock`. |
+| `siteman-clean` | Remove `public/`, `.siteman/resources/`, `.siteman/.cache/`, `.siteman/ext/`, and `.hugo_build.lock`. |
 | `siteman-check` | Build, lint content, check links, and validate deploy config. |
+| `siteman-hugo`  | Run Hugo the siteman way. All arguments pass through to `hugo`. |
+| `siteman-root`  | Print the site root. |
+| `siteman-publish-dir` | Print the publish directory, as an absolute path. |
 
 Every command accepts `--help` (or `-h`), also outside a site. `siteman-init`,
-`siteman-new`, `siteman-sync`, `siteman-clean`, and `siteman-check` reject an
-unknown flag with exit code 3. `siteman-build` and `siteman-serve` pass their
-flags to Hugo, so Hugo judges them.
+`siteman-new`, `siteman-sync`, `siteman-clean`, `siteman-check`,
+`siteman-root`, and `siteman-publish-dir` reject an unknown flag with exit code
+3. `siteman-build`, `siteman-serve`, and `siteman-hugo` pass their flags to
+Hugo, so Hugo judges them. `siteman-hugo` prints its usage only when `--help`
+or `-h` is its sole argument.
 
 ## Choosing a theme
 
@@ -181,6 +190,149 @@ Notes on themes:
   `examples/themed/syna-compat/` and adapts three pinned Syna templates at
   runtime. Siteman does not install these overrides in other consumer projects.
 
+## Extensions
+
+siteman is a general Hugo base. An extension adds behavior to a site without a
+fork. An extension is a named entry in the devenv option
+`siteman.extensions`. A site with no extension behaves exactly as without this
+feature: the scripts export no extension variable and run no hook.
+
+The site files stay the source of truth. An extension adds hooks, Hugo config,
+theme components, and `.gitignore` lines. It does not own the site config.
+
+### Declare an extension
+
+```nix
+{ pkgs, ... }:
+{
+  siteman.extensions.docs = {
+    hooks.pre-build = ''
+      my-stager --out content/generated
+    '';
+    hooks.check = pkgs.my-privacy-check;      # a package: siteman runs its main program
+    themes.docs-theme = ./theme;              # theme name = path
+    hugoConfig.params.docs_mode = true;       # an attribute set, or TOML text
+    gitignore = [ "/content/generated/" ];
+  };
+}
+```
+
+| Option | Type | Meaning |
+| --- | --- | --- |
+| `<name>` | attribute name | Letters, digits, `.`, `_`, and `-` only. Extensions run in name order. |
+| `hooks.<stage>` | string, package, or null | One hook per stage. A string is a Bash script. A package must have a main program. Stages: `init`, `pre-build`, `post-build`, `check`, `clean`. |
+| `themes` | attribute set of paths | Theme name to a Hugo theme component (a directory with `layouts/`, `assets/`, ...). |
+| `hugoConfig` | TOML text, attribute set, or null | Extra Hugo config. |
+| `gitignore` | list of strings | Extra `.gitignore` lines. |
+
+The module renders all extensions into one store directory. It exports the path
+as `SITEMAN_EXTENSIONS_DIR` to every `siteman-*` script:
+
+```
+$SITEMAN_EXTENSIONS_DIR/
+├── hooks.d/<name>/<stage>     # one executable per declared hook
+├── hugo.d/<name>.toml
+├── themes.d/<name>/<theme>/
+└── gitignore.d/<name>
+```
+
+The scripts read this layout. The layout is the interface between the module
+and the scripts.
+
+### Hook stages
+
+`siteman_run_hooks <stage>` in `module/lib/common.sh` runs the hooks of all
+extensions for one stage, in extension-name order.
+
+| Stage | Runs | On failure |
+| --- | --- | --- |
+| `init` | At the end of `siteman-init`, with the site complete. | `siteman-init` exits 1. |
+| `pre-build` | In `siteman-build`, `siteman-serve`, and `siteman-check`, after theme sync and before Hugo. `siteman-check` runs it after its content lint. `siteman-serve` runs it once, before the server starts. | The command stops with exit 1. Hugo does not run. Later hooks do not run. |
+| `post-build` | In `siteman-build` and `siteman-check`, after Hugo. | `siteman-build` exits 1. `siteman-check` sets exit 1 and skips the `check` hooks. |
+| `check` | In `siteman-check`, after the link check. | `siteman-check` exits 1. Every `check` hook runs, so one run shows all problems. |
+| `clean` | At the start of `siteman-clean`, before the removal. | The removal still happens. `siteman-clean` exits 1. Every `clean` hook runs. |
+
+A hook runs in the site root. It is an executable that exits 0 on success.
+siteman exports these variables to it:
+
+| Variable | Value |
+| --- | --- |
+| `SITEMAN_ROOT` | The siteman module directory (the same as for every script). |
+| `SITEMAN_SITE_ROOT` | The site root. |
+| `SITEMAN_PUBLISH_DIR` | The publish directory, absolute, as Hugo resolves `publishDir` from the merged config. |
+| `SITEMAN_STAGE` | The stage name. |
+| `SITEMAN_EXT_DIR` | The state directory of the extension: `.siteman/ext/<name>/`. siteman creates it. |
+| `SITEMAN_EXT_NAME` | The extension name. |
+
+`SITEMAN_EXTENSIONS_DIR` and the `siteman-*` commands are also available. A
+hook can call `siteman-hugo`, `siteman-root`, and `siteman-publish-dir`. Use
+them. Do not re-implement the root and `publishDir` logic.
+
+### Extension state
+
+`.siteman/ext/<name>/` is the state directory of an extension. Keep caches,
+markers, and generated data there. `siteman-init` adds `/.siteman/ext/` to
+`.gitignore`. `siteman-clean` deletes the whole `.siteman/ext/` directory, so
+state must be rebuildable.
+
+### Config layering
+
+`siteman_hugo` (and so `siteman-hugo`, `siteman-build`, ...) passes one
+`--config` value to Hugo: a comma list. The extension files come first, in
+extension-name order. `.siteman/hugo.toml` comes last:
+
+```
+--config /nix/store/...-alpha.toml,/nix/store/...-beta.toml,.siteman/hugo.toml
+```
+
+Hugo merges a comma list in order, and a later file wins. Maps merge key by
+key. A scalar or a list in a later file replaces the earlier value. So:
+
+1. `.siteman/hugo.toml` (the site) wins over every extension.
+2. A later extension (by name) wins over an earlier one.
+3. A key that only an extension sets stays in effect.
+
+### Themes
+
+`siteman-init` copies each extension theme into `.siteman/themes/<theme>/`.
+It never overwrites a file, so your edits survive. When `siteman-init` writes
+`.siteman/hugo.toml` (a new site, or `--force`), it puts the extension theme
+names before `siteman-default` in the theme list:
+
+```toml
+theme = ["docs-theme", "siteman-default"]
+```
+
+This is the only time siteman edits the theme list. After that, the file is
+yours, and a theme that is not in the list has no effect. Add a theme of a new
+extension to an existing site by hand: copy it from
+`$SITEMAN_EXTENSIONS_DIR/themes.d/<name>/` and list it. `siteman-build`,
+`siteman-serve`, and `siteman-check` warn when an extension theme is missing
+from `.siteman/themes/` or from the list.
+
+### Template slots
+
+`siteman-default` has two empty partials. The names are stable:
+
+| Partial | Where | Use |
+| --- | --- | --- |
+| `siteman/head-extra.html` | At the end of `<head>` (the end of `siteman/head.html`). | Meta tags, links, scripts. |
+| `siteman/body-end.html` | Before `</body>` (in `_default/baseof.html`). | Scripts, widgets. |
+
+Each partial gets the page context (`.`). To fill a slot, ship a file with the
+same path in a theme that comes before `siteman-default`: an extension theme, or
+`.siteman/layouts/partials/siteman/<name>.html` in the site. Build every URL
+with `relURL` or `RelPermalink`, so a `baseURL` with a subpath works. Only one
+file wins for a name. When two extension themes fill the same slot, the first
+theme in the list wins, and `.siteman/layouts/` wins over both. A real theme
+shows the slots only if its own templates call these partials. A theme can
+call them: Hugo falls back to the empty `siteman-default` partial.
+
+### Hugo version
+
+The extension contract needs Hugo extended 0.158 or newer. See
+"Requirements".
+
 ## Layout of a consuming repo
 
 ```
@@ -195,6 +347,7 @@ my-site/
     ├── themes/
     │   └── siteman-default/  # shipped fallback theme
     ├── archetypes/
+    ├── ext/               # extension state, one directory per extension (gitignored)
     ├── styles/            # vale styles/vocabulary (empty by default)
     ├── htmltest.yml       # siteman-check: broken-link config
     ├── markdownlint.yaml  # siteman-check: markdown-lint config
@@ -284,14 +437,14 @@ order:
 4. `tests/test-deploy.sh`.
 5. `actionlint` over `.github/workflows/*.yml`.
 6. The command tests: `test-check.sh`, `test-init-new.sh`, `test-publishdir.sh`,
-   `test-deploy-checks.sh`, and `test-cli.sh`.
+   `test-deploy-checks.sh`, `test-cli.sh`, and `test-extensions.sh`.
 
 ### Test scripts
 
 All scripts in `tests/` run offline. They scaffold scratch sites in a temp
 directory and set `GOPROXY=off`. The scripts `test-check.sh`, `test-init-new.sh`,
-`test-publishdir.sh`, `test-deploy-checks.sh`, and `test-cli.sh` source
-`tests/helpers.sh`, which holds the shared setup and assertions.
+`test-publishdir.sh`, `test-deploy-checks.sh`, `test-cli.sh`, and
+`test-extensions.sh` source `tests/helpers.sh`, which holds the shared setup and assertions.
 
 | Script                  | What it covers                                                  |
 | ----------------------- | --------------------------------------------------------------- |
@@ -301,10 +454,12 @@ directory and set `GOPROXY=off`. The scripts `test-check.sh`, `test-init-new.sh`
 | `test-publishdir.sh`    | A custom `publishDir` in build, check, and clean.               |
 | `test-deploy-checks.sh` | Each broken deploy-workflow rule fails `siteman-check`.         |
 | `test-cli.sh`           | `--help`, unknown flags, and the side effects of `siteman_sync`. |
+| `test-extensions.sh`    | The extension contract: hooks, config layering, theme slots, state, helper commands, and the Hugo version check. |
 
 `tests/smoke-consumer.sh` is not part of `ci`. It imports `module/` into a
 second devenv project, as a consumer does, and runs the real devenv wrappers.
-It needs the pinned nixpkgs in the Nix store and takes tens of seconds. Run it
+It declares one extension, so it also proves that the devenv options render. It
+needs the pinned nixpkgs in the Nix store and takes tens of seconds. Run it
 by hand before a release:
 
 ```bash

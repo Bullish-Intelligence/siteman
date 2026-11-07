@@ -20,6 +20,9 @@ usage: siteman-check
 Build the site and validate it: markdown lint and prose lint on content/, then
 a broken-link check on the rendered publish directory (publishDir in
 .siteman/hugo.toml), then the deploy workflow checks if the site has one.
+The pre-build hooks of the site extensions run before the build, the post-build
+hooks after it, and the check hooks after the link check. A failing check hook
+fails the check.
 Exit 0 when all checks pass, 1 when any check fails.
 USAGE
 }
@@ -40,6 +43,8 @@ esac
 root="$(siteman_find_root)" || exit 1
 cd "$root" || exit 1
 
+siteman_preflight || exit 1
+
 rc=0
 
 if [ -d content ]; then
@@ -54,10 +59,18 @@ fi
 echo "siteman: building…"
 # --cleanDestinationDir removes stale files from the publish dir so the link check runs
 # against exactly the current site (e.g. a deleted page can't leave a dead link).
-if ! { siteman_sync && siteman_hugo --gc --minify --cleanDestinationDir; }; then
+if ! { siteman_sync && siteman_run_hooks pre-build && siteman_hugo --gc --minify --cleanDestinationDir; }; then
   echo "siteman: build failed" >&2
   exit 1
 fi
+
+# A failing post-build hook leaves the output in doubt, so the extension check
+# hooks do not run on it.
+post_build_ok=1
+siteman_run_hooks post-build || {
+  rc=1
+  post_build_ok=0
+}
 
 echo "siteman: checking links…"
 # Pass the real publish directory. htmltest uses this path instead of the
@@ -67,6 +80,12 @@ if publish_path="$(siteman_publish_path)"; then
 else
   echo "siteman: could not read publishDir from .siteman/hugo.toml" >&2
   rc=1
+fi
+
+if [ "$post_build_ok" -eq 1 ]; then
+  siteman_run_hooks check || rc=1
+else
+  echo "siteman: skipping extension check hooks after a failed post-build hook" >&2
 fi
 
 # The deploy pass is silent when this site has no siteman-managed workflow.

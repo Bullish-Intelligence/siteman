@@ -16,6 +16,9 @@ usage: siteman-init [--force] [--deploy=github-pages | --deploy github-pages]
 
 Scaffold a siteman site in the current directory.
 
+Extensions of the devenv module add their themes, .gitignore lines, and init
+hooks. A new theme list names the extension themes before siteman-default.
+
   --force          Refresh an existing site's config. Also allows a new site
                    inside a directory that already belongs to a parent site.
   --deploy TARGET  Scaffold only the deploy workflow. Supported: github-pages.
@@ -91,8 +94,21 @@ mkdir -p \
   "$root/assets"
 
 # Site config: refresh only on --force so author edits are never clobbered.
+# Extension themes join the theme list here, before siteman-default. This is the
+# only time siteman edits the list. After that, the file is yours.
 if [ ! -f "$root/.siteman/hugo.toml" ] || [ "$force" -eq 1 ]; then
-  cp "$SITEMAN_ROOT/templates/hugo.toml" "$root/.siteman/hugo.toml"
+  ext_themes=""
+  while IFS= read -r theme_name; do
+    if [ -n "$theme_name" ]; then
+      ext_themes="$ext_themes\"$theme_name\", "
+    fi
+  done < <(siteman_ext_theme_names)
+  if [ -n "$ext_themes" ]; then
+    sed "s|^theme = \[\"siteman-default\"\]|theme = [$ext_themes\"siteman-default\"]|" \
+      "$SITEMAN_ROOT/templates/hugo.toml" >"$root/.siteman/hugo.toml"
+  else
+    cp "$SITEMAN_ROOT/templates/hugo.toml" "$root/.siteman/hugo.toml"
+  fi
 fi
 
 # siteman-check config (links + markdown + prose lint). User-editable like
@@ -108,6 +124,7 @@ done
 # siteman_copy_missing skips existing files but still reports real copy errors.
 siteman_copy_missing "$SITEMAN_ROOT/templates/theme/siteman-default" "$root/.siteman/themes/siteman-default"
 siteman_copy_missing "$SITEMAN_ROOT/templates/archetypes" "$root/.siteman/archetypes"
+siteman_ext_copy_themes "$root"
 
 # Example content only when the file is missing (never overwrite author content).
 if [ ! -f "$root/content/posts/hello-world.md" ]; then
@@ -124,7 +141,16 @@ touch "$root/.gitignore"
 while IFS= read -r line; do
   [ -z "$line" ] && continue
   grep -qxF "$line" "$root/.gitignore" || printf '%s\n' "$line" >>"$root/.gitignore"
-done <"$SITEMAN_ROOT/templates/gitignore.snippet"
+done < <(
+  cat "$SITEMAN_ROOT/templates/gitignore.snippet"
+  siteman_ext_gitignore_lines
+)
+
+# Extension init hooks run last, with the site complete.
+if ! siteman_run_hooks init; then
+  echo "siteman: init hook failed" >&2
+  exit 1
+fi
 
 echo "siteman: initialized."
 echo "  - edit .siteman/hugo.toml to configure the site"

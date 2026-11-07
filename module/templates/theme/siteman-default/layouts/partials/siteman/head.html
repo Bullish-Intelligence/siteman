@@ -28,3 +28,4 @@
 {{- with resources.Get "css/siteman-default.css" | minify | fingerprint }}
 <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">
 {{- end }}
+{{ partial "siteman/head-extra.html" . }}

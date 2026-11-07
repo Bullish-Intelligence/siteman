@@ -23,7 +23,28 @@ inputs:
 imports:
   - ./siteman-module
 YAML
-printf '{ ... }: { }\n' >"$consumer/devenv.nix"
+# One extension: a pre-build hook, a check hook, a theme component, Hugo config,
+# and a .gitignore line. This proves that the devenv options render and that
+# the wrappers export SITEMAN_EXTENSIONS_DIR.
+mkdir -p "$consumer/ext-theme/layouts/partials/siteman"
+printf '<meta name="smoke-ext" content="{{ site.Params.smoke }}">\n' \
+  >"$consumer/ext-theme/layouts/partials/siteman/head-extra.html"
+cat >"$consumer/devenv.nix" <<'NIX'
+{ ... }:
+{
+  siteman.extensions.smoke = {
+    hooks.pre-build = ''
+      printf 'pre-build\n' >"$SITEMAN_EXT_DIR/pre-build.marker"
+    '';
+    hooks.check = ''
+      test -f "$SITEMAN_EXT_DIR/pre-build.marker"
+    '';
+    themes.smoke-theme = ./ext-theme;
+    hugoConfig.params.smoke = "from-extension";
+    gitignore = [ "/smoke-output/" ];
+  };
+}
+NIX
 
 # The wrappers set SITEMAN_ROOT themselves; do not leak the test's value.
 unset SITEMAN_ROOT
@@ -41,7 +62,20 @@ run bash -c '
   siteman-check
   siteman-clean
   test ! -e public
+  test ! -e .siteman/ext
 ' || fail "the consumer wrappers failed"
 pass "init, new, build, check, and clean work through the module wrappers"
+
+run bash -c '
+  set -euo pipefail
+  grep -qxF "/smoke-output/" .gitignore
+  grep -qF "\"smoke-theme\", \"siteman-default\"" .siteman/hugo.toml
+  siteman-build
+  grep -q "name=smoke-ext content=\"from-extension\"" public/index.html
+  test -f .siteman/ext/smoke/pre-build.marker
+  test "$(siteman-root)" = "$PWD"
+  test "$(siteman-publish-dir)" = "$PWD/public"
+' || fail "the consumer extension failed"
+pass "an extension declared in devenv.nix renders and takes effect"
 
 echo "CONSUMER SMOKE TEST PASSED"

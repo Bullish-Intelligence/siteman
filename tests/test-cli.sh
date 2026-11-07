@@ -10,7 +10,7 @@ empty="$scratch/not-a-site"
 mkdir -p "$empty"
 
 # --- --help and -h work in every command, even outside a site -------------
-for cmd in init new serve build sync clean check; do
+for cmd in init new serve build sync clean check hugo root publish-dir; do
   for flag in --help -h; do
     run_logged "$log" "$empty" "$cmd" "$flag"
     expect_rc 0 "$log" "siteman-$cmd $flag"

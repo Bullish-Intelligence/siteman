@@ -27,7 +27,10 @@ devenv test                  # the gate: runs ci
 `lint`, an offline Syna build of `examples/demo` with `siteman-check`,
 `tests/test-deploy.sh`, `actionlint` on the workflows, and the command tests
 (`test-check.sh`, `test-init-new.sh`, `test-publishdir.sh`,
-`test-deploy-checks.sh`, `test-cli.sh`).
+`test-deploy-checks.sh`, `test-cli.sh`, `test-extensions.sh`).
+
+To add a test script, add its name to the `for t in ...` list in the `ci`
+script in `devenv.nix`, and to the README.
 
 `tests/smoke-consumer.sh` is not part of `ci`. It nests a second devenv. Run it
 by hand before a release: `devenv shell -- bash tests/smoke-consumer.sh`.
@@ -51,3 +54,26 @@ runs the working-tree module directly, so it does not need the flag.
   theme matrix on a schedule. `pages.yml` deploys `examples/demo` to GitHub
   Pages.
 - `.scratch/` — planning notes. They are not reference documentation.
+
+## The extension contract
+
+siteman is the general Hugo base. Other repos extend it with
+`siteman.extensions`. The README section "Extensions" owns the contract. These
+rules protect it:
+
+- Keep it additive. A site with no extension must behave as before. Every
+  extension code path must do nothing when `SITEMAN_EXTENSIONS_DIR` is unset.
+- The names are stable. Do not rename or remove: the stages `init`, `pre-build`,
+  `post-build`, `check`, `clean`; the variables `SITEMAN_ROOT`,
+  `SITEMAN_SITE_ROOT`, `SITEMAN_PUBLISH_DIR`, `SITEMAN_STAGE`, `SITEMAN_EXT_DIR`,
+  `SITEMAN_EXT_NAME`, `SITEMAN_EXTENSIONS_DIR`; the partials
+  `siteman/head-extra.html` and `siteman/body-end.html`; the directory layout
+  that `module/lib/extensions.nix` renders; the commands `siteman-hugo`,
+  `siteman-root`, `siteman-publish-dir`.
+- The site config wins. `siteman_config_list` must list `.siteman/hugo.toml`
+  last.
+- A module that has `options` must put its settings under `config`.
+  `module/devenv.nix` does so.
+- `tests/test-extensions.sh` tests the scripts with a hand-made extension
+  directory. `tests/smoke-consumer.sh` tests the Nix rendering. Run the smoke
+  test after a change to `module/devenv.nix` or `module/lib/extensions.nix`.
