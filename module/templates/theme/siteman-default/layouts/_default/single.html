@@ -1,6 +1,9 @@
 {{ define "main" }}
   {{- $cfg := site.Params.siteman | default dict -}}
   {{- if eq ($cfg.layout | default "simple") "docs" }}
+  {{- /* A page without headings has an empty list: Hugo still returns the wrapper nav. */ -}}
+  {{- $toc := "" }}
+  {{- if in .TableOfContents "<li" }}{{ $toc = .TableOfContents }}{{ end }}
   <div class="docs-layout">
     <aside class="docs-sidebar" aria-label="Documentation pages">
       <a class="sidebar-home" href="{{ site.Home.RelPermalink }}">{{ $cfg.sidebar_home | default "Home" }}</a>
@@ -33,17 +36,17 @@
         <p class="article-description">{{ . }}</p>
         {{- end }}
       </header>
-      {{- if .TableOfContents }}
+      {{- if $toc }}
       <nav class="mobile-toc" aria-label="On this page">
         <details>
           <summary>On this page</summary>
-          {{ .TableOfContents }}
+          {{ $toc }}
         </details>
       </nav>
       {{- end }}
       <div class="article-content">{{ .Content }}</div>
     </article>
-    {{- with .TableOfContents }}
+    {{- with $toc }}
     <aside class="page-toc" aria-label="On this page">
       <p>On this page</p>
       {{ . }}

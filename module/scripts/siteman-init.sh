@@ -86,6 +86,11 @@ if [ -d "$root/.siteman" ] && [ "$force" -ne 1 ]; then
   exit 1
 fi
 
+# Starter content only belongs in a fresh scaffold. A site that already has a
+# .siteman/ directory keeps its own content, also on --force.
+fresh_site=1
+[ ! -d "$root/.siteman" ] || fresh_site=0
+
 mkdir -p \
   "$root/.siteman/layouts" \
   "$root/.siteman/archetypes" \
@@ -128,10 +133,11 @@ siteman_copy_missing "$SITEMAN_ROOT/templates/theme/siteman-default" "$root/.sit
 siteman_copy_missing "$SITEMAN_ROOT/templates/archetypes" "$root/.siteman/archetypes"
 siteman_ext_copy_themes "$root"
 
-# Example content only when the file is missing (never overwrite author content).
-if [ ! -f "$root/.siteman/content/posts/hello-world.md" ]; then
-  cp "$SITEMAN_ROOT/templates/content/posts/hello-world.md" \
-    "$root/.siteman/content/posts/hello-world.md"
+# Starter content: a home page with cards, a docs section, and an example post.
+# Copy it only when .siteman/ did not exist before this run. A re-run with
+# --force never brings back a page that the author deleted or never had.
+if [ "$fresh_site" -eq 1 ]; then
+  siteman_copy_missing "$SITEMAN_ROOT/templates/content" "$root/.siteman/content"
 fi
 
 # Files copied from the Nix store inherit its read-only permissions; make the
@@ -155,6 +161,7 @@ if ! siteman_run_hooks init; then
 fi
 
 echo "siteman: initialized."
-echo "  - edit .siteman/hugo.toml to configure the site"
-echo "  - add posts with:  siteman-new posts/my-title"
+echo "  - edit .siteman/hugo.toml to configure the site (it turns on the docs layout)"
+echo "  - edit the starter pages in .siteman/content/"
+echo "  - add a page with: siteman-new docs/my-page"
 echo "  - preview with:    siteman-serve"

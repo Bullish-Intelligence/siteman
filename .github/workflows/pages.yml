@@ -59,13 +59,10 @@ jobs:
         id: pages
         uses: actions/configure-pages@v6
 
-      # Generate siteman's hidden config and copied fallback theme.
+      # Generate siteman's hidden config and copy the fallback theme.
+      # The demo uses siteman-default only, so it needs no theme download.
       - name: Scaffold the site
         run: devenv shell -- siteman-init --force
-
-      # Use the pinned theme snapshot from the offline theme matrix.
-      - name: Use the vendored Syna snapshot
-        run: ln -s ../../themed/.siteman/_vendor .siteman/_vendor
 
       - name: Check the site
         run: devenv shell -- siteman-check

@@ -1,13 +1,9 @@
-# Track site sources and dependency pins inside .siteman/.
+# Track site sources inside .siteman/. The demo has no remote theme, so no go.mod.
 /.devenv*
 /devenv.lock
 /.siteman/*
 !/.siteman/content/
 !/.siteman/config/
-!/.siteman/syna-compat/
-!/.siteman/go.mod
-!/.siteman/go.sum
-!/.siteman/_vendor/
 # siteman
 /.siteman/public/
 /.siteman/.hugo_build.lock

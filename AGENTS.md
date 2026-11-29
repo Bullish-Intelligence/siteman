@@ -26,7 +26,7 @@ devenv test                  # the gate: runs ci
 `devenv test` prints the line "enterTest (no command)". This is normal. A check on 2026-11-07 proved that `devenv test` runs `ci`.
 
 `devenv test` must pass before you open a pull request. `ci` runs `fmt-check`,
-`lint`, an offline Syna build of `examples/demo` with `siteman-check`,
+`lint`, an offline siteman-default docs build of `examples/demo` with `siteman-check`,
 `tests/test-deploy.sh`, `actionlint` on the workflows, and the command tests
 (`test-check.sh`, `test-init-new.sh`, `test-publishdir.sh`,
 `test-deploy-checks.sh`, `test-cli.sh`, `test-extensions.sh`, `test-layout.sh`).

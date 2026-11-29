@@ -41,8 +41,8 @@
 
   # Local CI — the same offline suite a CI runner should gate on. Runs the
   # working-tree module straight against examples/demo (no devenv nesting, no
-  # --refresh-eval-cache lag): format check, shellcheck, then an offline Syna
-  # end-to-end build + siteman-check, then the offline deploy harness.
+  # --refresh-eval-cache lag): format check, shellcheck, then an offline
+  # siteman-default docs build + siteman-check, then the offline deploy harness.
   scripts.ci.exec = ''
     set -euo pipefail
     cd "$DEVENV_ROOT"
@@ -53,19 +53,18 @@
     echo "── shellcheck ──"
     lint
 
-    echo "── demo end-to-end (Syna build + siteman-check) ──"
+    echo "── demo end-to-end (siteman-default docs build + siteman-check) ──"
     export SITEMAN_ROOT="$DEVENV_ROOT/module"
     (
       cd examples/demo
       bash "$SITEMAN_ROOT/scripts/siteman-init.sh" --force >/dev/null
-      if [ ! -d .siteman/_vendor ]; then
-        ln -s ../../themed/.siteman/_vendor .siteman/_vendor
-        trap 'rm -f .siteman/_vendor' EXIT
-      fi
-      grep -qF 'github.com/okkur/syna v0.17.5-0.20250707074158-f455cc27ca5e' .siteman/_vendor/modules.txt
       export GOPROXY=off
       bash "$SITEMAN_ROOT/scripts/siteman-build.sh" >/dev/null
-      grep -qF 'content="Syna"' .siteman/public/index.html
+      grep -qF 'layout-docs' .siteman/public/index.html
+      grep -qF 'home-hero' .siteman/public/index.html
+      grep -qF 'card-grid' .siteman/public/index.html
+      grep -qF 'docs-sidebar' .siteman/public/guides/theming/index.html
+      grep -qF 'heading-anchor' .siteman/public/guides/theming/index.html
       bash "$SITEMAN_ROOT/scripts/siteman-check.sh"
     )
 

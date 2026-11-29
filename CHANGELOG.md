@@ -10,11 +10,24 @@
 - Add an opt-in home hero: `[params.siteman.hero]`.
 - Add the shortcodes `cards` and `card`.
 - Add `tests/test-theme.sh`. It tests the theme features offline.
-- Add a commented example of `[params.siteman]` to the `hugo.toml` that `siteman-init` writes.
+- Turn the docs layout on in the `hugo.toml` that `siteman-init` writes: `[params.siteman] layout = "docs"` and `[markup.tableOfContents]` with levels 2 and 3. The colour tables and the hero stay as commented examples.
+- Make `siteman-init` write starter content that shows the new theme: a home page with cards, a `docs` section with three pages, and the example post. The pages have `weight` and `description`.
+- Write the starter content only when `.siteman/` does not exist. `siteman-init --force` never adds or restores a content page.
+- Add `weight` and `description` to the `siteman-new` archetype.
+- Hide the empty "On this page" list in the docs layout on a page with no headings.
+- Move the demo site from Syna to `siteman-default`. It shows the docs layout, the hero, and the cards. The page `docs/theming/` is now `guides/theming/`.
+- Change `ci` to build the demo with `siteman-default` and to assert the docs layout, hero, cards, sidebar, and anchors. It no longer links the vendored Syna snapshot.
 
-All the new features are opt-in. A site that sets no new param renders as before.
+The theme default stays `"simple"`. A site that sets no `[params.siteman]` renders as before.
 
 ### Upgrade from v0.2.2
+
+The new template applies to NEW sites only. An existing site keeps its own
+`.siteman/hugo.toml` and content, and `siteman-init --force` adds no content. To
+get the docs layout, add `[params.siteman] layout = "docs"` and
+`[markup.tableOfContents]` (`startLevel = 2`, `endLevel = 3`) to your
+`hugo.toml`. Running `siteman-init --force` replaces `hugo.toml` with the new
+template: copy your own settings out first.
 
 An existing site holds its own copy of `siteman-default`. `siteman-init` does not
 update that copy. To get the new features, run the update steps in the README

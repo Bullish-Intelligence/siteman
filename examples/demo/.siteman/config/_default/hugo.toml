@@ -1,11 +1,8 @@
 # Site settings for the live demo. Hugo merges this file over .siteman/hugo.toml.
 # siteman-init --force refreshes .siteman/hugo.toml, so keep demo settings here.
+# The demo uses the siteman-default theme. .siteman/hugo.toml selects it.
 # The deploy workflow overrides baseURL with the GitHub Pages value.
 title = "siteman"
-
-# The live demo uses Syna. Its pinned release needs the local Hugo overrides.
-theme = ["github.com/okkur/syna", "siteman-default"]
-layoutDir = "syna-compat/layouts"
 
 [taxonomies]
   tag      = "tags"
@@ -15,41 +12,83 @@ layoutDir = "syna-compat/layouts"
   description = "siteman is a devenv module that builds a Hugo site from plain files."
   footer = "Built with [siteman](https://github.com/Bullish-Design/siteman) and Hugo."
 
-[params.colors]
-  primary = "#007f86"
-  secondary = "#aebfc2"
-  dark = "#17272b"
-  light = "#f7f9fa"
+# The docs layout gives a sidebar, an article header, and an "on this page" list.
+# The sidebar orders sections and pages by `weight` in the front matter.
+[params.siteman]
+  layout       = "docs"
+  sidebar_home = "siteman home"
+  root_title   = "More"
+  docs_label   = "siteman documentation"
 
-[params.style]
-  background = "light"
+  # Brand colours. Omit a key to keep the siteman-default value.
+  [params.siteman.colors.light]
+    accent          = "#b8420f"
+    accent_contrast = "#ffffff"
+    bg              = "#fff8f3"
+    fg              = "#2b1d16"
+    muted           = "#7a5a4c"
+    border          = "#ecd9cd"
+    code_bg         = "#f8ece4"
+    tag_bg          = "#fbe6d9"
+
+  [params.siteman.colors.dark]
+    accent          = "#ff9a6b"
+    accent_contrast = "#1a1412"
+    bg              = "#1a1412"
+    fg              = "#f3e9e4"
+    muted           = "#b8a79e"
+    border          = "#3a2d27"
+    code_bg         = "#251c18"
+    tag_bg          = "#3a241a"
+
+  # Home page hero.
+  [params.siteman.hero]
+    eyebrow = "A devenv module for Hugo"
+    title   = "Build your site from plain files."
+    lede    = "Write Markdown. Build with Hugo. Keep the whole site inside .siteman/."
+
+    [[params.siteman.hero.actions]]
+      text  = "Start with the quickstart"
+      href  = "getting-started/quickstart/"
+      style = "primary"
+
+    [[params.siteman.hero.actions]]
+      text  = "Source"
+      href  = "https://github.com/Bullish-Design/siteman"
+      style = "secondary"
+
+# The docs layout reads the heading levels of "on this page" from here.
+[markup]
+  [markup.tableOfContents]
+    startLevel = 2
+    endLevel   = 3
 
 [[menus.main]]
-  name    = "Docs"
-  pageRef = "/docs"
+  name    = "Get started"
+  pageRef = "/getting-started"
   weight  = 10
+
+[[menus.main]]
+  name    = "Guides"
+  pageRef = "/guides"
+  weight  = 20
+
+[[menus.main]]
+  name    = "Reference"
+  pageRef = "/reference"
+  weight  = 30
+
+[[menus.main]]
+  name    = "Extensions"
+  pageRef = "/extensions"
+  weight  = 40
 
 [[menus.main]]
   name    = "Blog"
   pageRef = "/posts"
-  weight  = 20
-
-[[menus.main]]
-  name    = "Tags"
-  pageRef = "/tags"
-  weight  = 30
+  weight  = 50
 
 [[menus.main]]
   name    = "About"
   pageRef = "/about"
-  weight  = 40
-
-[[menus.footer]]
-  name    = "Quickstart"
-  pageRef = "/docs/quickstart"
-  weight  = 10
-
-[[menus.footer]]
-  name   = "GitHub"
-  url    = "https://github.com/Bullish-Design/siteman"
-  weight = 20
+  weight  = 60

@@ -31,9 +31,19 @@ add_page() {
   printf -- '---\ntitle: %s\nweight: %s\n---\n\n%s\n' "$3" "$4" "$5" >"$1/.siteman/content/$2"
 }
 
+# plain_site <dir>: scaffold a site, then remove what turns the new features on:
+# the [params.siteman] table and the starter pages. The site has only a posts
+# section and no param, like a site made before the docs layout existed.
+plain_site() {
+  new_site "$1"
+  sed -i '/^\[params\.siteman\]$/,/^$/d' "$1/.siteman/hugo.toml"
+  ! grep -q 'params\.siteman\]' "$1/.siteman/hugo.toml" || fail "plain_site left a [params.siteman] table"
+  rm -r "$1/.siteman/content/docs" "$1/.siteman/content/_index.md"
+}
+
 # --- (a) a plain site renders as before --------------------------------------
 plain="$scratch/plain"
-new_site "$plain"
+plain_site "$plain"
 write_post "$plain" probe '## Heading
 
 Text.'
@@ -55,7 +65,7 @@ pass "a plain site has no docs markup, no style block, and no hex colour outside
 
 # --- (b) colour params ------------------------------------------------------
 colors="$scratch/colors"
-new_site "$colors"
+plain_site "$colors"
 cat >>"$colors/.siteman/hugo.toml" <<'TOML'
 
 [params.siteman.colors.light]
@@ -83,7 +93,7 @@ case "$tail_of_head" in '<style>'*) ;; *) fail "style block does not follow the 
 pass "colour params reach the page and unknown keys are dropped"
 
 empty="$scratch/empty"
-new_site "$empty"
+plain_site "$empty"
 cat >>"$empty/.siteman/hugo.toml" <<'TOML'
 
 [params.siteman.colors.light]
@@ -96,7 +106,7 @@ pass "empty or unknown colour tables emit no style block"
 
 # --- (c) the docs layout ----------------------------------------------------
 docs="$scratch/docs"
-new_site "$docs"
+plain_site "$docs"
 cat >>"$docs/.siteman/hugo.toml" <<'TOML'
 
 [params.siteman]
@@ -154,7 +164,7 @@ pass "anchors = true works on a simple site"
 
 # --- (d) the home hero ------------------------------------------------------
 hero="$scratch/hero"
-new_site "$hero"
+plain_site "$hero"
 cat >>"$hero/.siteman/hugo.toml" <<'TOML'
 
 [params.siteman.hero]
@@ -182,7 +192,7 @@ pass "hero params render the eyebrow, the lede, and two buttons"
 
 # --- (e) the card shortcodes ------------------------------------------------
 cards="$scratch/cards"
-new_site "$cards"
+plain_site "$cards"
 add_page "$cards" cards.md Cards 1 $'{{< cards >}}\n{{< card title="Local" href="posts/" >}}Go to the *posts*.{{< /card >}}\n{{< card title="Remote" href="https://example.org/" >}}Elsewhere.{{< /card >}}\n{{< /cards >}}'
 build_site "$cards"
 page="$cards/.siteman/public/cards/index.html"
@@ -192,5 +202,54 @@ expect_in "$page" 'class=task-card href=https://example.org/>' "absolute card li
 expect_in "$page" '<span class=card-title>Local</span>' "card title"
 expect_in "$page" 'Go to the <em>posts</em>' "card description"
 pass "the cards shortcodes render task cards"
+
+# --- (f) the default template turns the docs layout on ----------------------
+fresh="$scratch/fresh"
+new_site "$fresh"
+build_site "$fresh"
+pub="$fresh/.siteman/public"
+expect_in "$pub/index.html" '<body class=layout-docs>' "fresh home body class"
+expect_in "$pub/index.html" 'class=card-grid' "fresh home cards"
+expect_in "$pub/index.html" 'class=task-card href=/docs/getting-started/>' "fresh home card link"
+page="$pub/docs/getting-started/index.html"
+expect_in "$page" '<body class=layout-docs>' "fresh docs page body class"
+expect_in "$page" 'class=docs-layout' "fresh docs layout"
+expect_in "$page" 'class=docs-sidebar' "fresh sidebar"
+expect_in "$page" '<a href=/docs/getting-started/ aria-current=page>Getting started</a>' "fresh sidebar current page"
+expect_in "$page" '<a href=/docs/writing-content/>Writing content</a>' "fresh sidebar lists a sibling"
+expect_in "$page" '<a href=/posts/hello-world/>Hello, world</a>' "fresh sidebar lists the post"
+expect_in "$page" 'class=article-description' "fresh page description"
+expect_in "$page" 'class=page-toc' "fresh page toc"
+expect_in "$page" 'class=heading-anchor' "fresh heading anchor"
+# The sidebar lists the docs section before the posts section (weight order).
+sidebar="$(sed -E 's/.*<aside class=docs-sidebar//; s/<\/aside>.*//' "$page")"
+case "${sidebar%%href=/posts/>*}" in *'href=/docs/>'*) ;; *) fail "fresh sidebar does not list docs before posts" ;; esac
+# A page with no heading has no empty "On this page" list.
+expect_not_in "$pub/posts/hello-world/index.html" 'class=page-toc|class=mobile-toc' "empty toc on a page without headings"
+expect_in "$pub/posts/hello-world/index.html" 'class=docs-sidebar' "fresh post sidebar"
+pass "a fresh site gets the docs layout, a sidebar with the starter pages, and cards"
+
+# A docs site with only a posts section: the sidebar lists the posts, and it has
+# no root group and no empty toc.
+blog="$scratch/blog"
+plain_site "$blog"
+cat >>"$blog/.siteman/hugo.toml" <<'TOML'
+
+[params.siteman]
+layout = "docs"
+TOML
+write_post "$blog" second 'No heading here.'
+write_post "$blog" third $'## A heading\n\nText.'
+build_site "$blog"
+page="$blog/.siteman/public/posts/third/index.html"
+expect_in "$page" '<body class=layout-docs>' "blog-only docs body class"
+expect_in "$page" '<a href=/posts/>Posts</a>' "blog-only sidebar group"
+expect_in "$page" '<a href=/posts/second/>second</a>' "blog-only sidebar lists a post"
+expect_in "$page" '<a href=/posts/third/ aria-current=page>third</a>' "blog-only sidebar current post"
+expect_not_in "$page" '<h2><a href=/>' "blog-only root group"
+[ "$(grep -o 'class=sidebar-section' "$page" | wc -l)" -eq 1 ] || fail "blog-only sidebar does not have exactly one group"
+expect_in "$page" 'class=page-toc' "blog-only toc with a heading"
+expect_not_in "$blog/.siteman/public/posts/second/index.html" 'class=page-toc|class=mobile-toc' "blog-only empty toc"
+pass "a docs-layout site with only posts has a sane sidebar and no empty toc"
 
 echo "ALL THEME CASES PASSED"

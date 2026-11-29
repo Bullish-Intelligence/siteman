@@ -19,17 +19,23 @@ theme = ["siteman-default"]
   [markup.highlight]
     noClasses = false
 
+  # The docs layout lists the headings of level 2 and 3 in "On this page".
+  [markup.tableOfContents]
+    startLevel = 2
+    endLevel = 3
+
 # List a remote theme before siteman-default. siteman-sync fetches its modules.
 # theme = ["github.com/theme-author/theme-name", "siteman-default"]
 
+# siteman-default shows a docs layout: a sidebar, a table of contents, and
+# heading anchors. Set layout = "simple" for a plain blog layout.
+[params.siteman]
+  layout = "docs"              # "docs" (default here) or "simple"
+# sidebar_home = "Home"        # text of the first sidebar link
+# root_title   = "Pages"       # sidebar group for pages outside a section
+# docs_label   = "Documentation"
+
 # Optional siteman-default features. Remove the leading "# " to enable them.
-# For the docs layout, also set the table of contents levels:
-#   [markup.tableOfContents]
-#     startLevel = 2
-#     endLevel = 3
-#
-# [params.siteman]
-#   layout = "docs"            # "simple" (default) or "docs"
 #
 #   [params.siteman.colors.light]
 #     accent = "#126b66"
@@ -46,5 +52,5 @@ theme = ["siteman-default"]
 #
 #     [[params.siteman.hero.actions]]
 #       text  = "Get started"
-#       href  = "quickstart/"
+#       href  = "docs/getting-started/"
 #       style = "primary"

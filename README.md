@@ -36,8 +36,8 @@ License: TBD
 
 See siteman in use: <https://bullish-design.github.io/siteman/>.
 
-The site is `examples/demo`. It uses Syna to show a real theme in use. The
-workflow `.github/workflows/pages.yml` deploys it to GitHub Pages on every push
+The site is `examples/demo`. It uses the siteman-default docs layout, a home hero,
+and cards. The workflow `.github/workflows/pages.yml` deploys it to GitHub Pages on every push
 to `main` that changes the module or the demo.
 
 ## Usage (in a consuming repo)
@@ -70,7 +70,7 @@ siteman-check       # lint markdown + check for broken links
 
 | Script          | Purpose                                                       |
 | --------------- | ------------------------------------------------------------ |
-| `siteman-init`  | Scaffold a new site (config, theme, content, `.gitignore`). `--force` refreshes `hugo.toml`. `--deploy=github-pages` writes the workflow and configures GitHub Pages. |
+| `siteman-init`  | Scaffold a new site (config, theme, starter content, `.gitignore`). A new site gets the docs layout. `--force` refreshes `hugo.toml`. `--deploy=github-pages` writes the workflow and configures GitHub Pages. |
 | `siteman-new`   | New content from an archetype: `siteman-new posts/my-title`. |
 | `siteman-serve` | Live-reload dev server.                                      |
 | `siteman-build` | Production build into `.siteman/public/`.                             |
@@ -87,6 +87,31 @@ Every command accepts `--help` (or `-h`), also outside a site. `siteman-init`,
 3. `siteman-build`, `siteman-serve`, and `siteman-hugo` pass their flags to
 Hugo, so Hugo judges them. `siteman-hugo` prints its usage only when `--help`
 or `-h` is its sole argument.
+
+## What `siteman-init` creates
+
+`siteman-init` writes a site that shows the docs layout. No param editing is needed.
+It creates:
+
+- `.siteman/hugo.toml`. It sets `[params.siteman] layout = "docs"` and
+  `[markup.tableOfContents]` (levels 2 and 3). The colour tables and the hero are
+  commented examples. Remove the leading `# ` to use them.
+- `.siteman/themes/siteman-default/`, a copy of the fallback theme.
+- `.siteman/archetypes/default.md`. It has `title`, `description`, `weight`, and
+  `date`. Run `siteman-new docs/my-page` to use it.
+- Starter content: a home page with the `cards` shortcode (`content/_index.md`), a
+  `docs` section with three pages, and one post (`content/posts/hello-world.md`).
+  Each page has a `description`, and each docs page has a `weight`. The sidebar
+  shows the docs pages and the post.
+- The lint configs and `.gitignore` entries.
+
+`siteman-init` writes the starter content only when `.siteman/` does not exist yet.
+`siteman-init --force` refreshes `hugo.toml` and restores missing theme and config
+files. It never adds or restores a content page.
+
+For a plain blog layout, set `layout = "simple"` or delete the `[params.siteman]`
+table. A site with no `[params.siteman]` table renders the simple layout: the
+theme default stays `"simple"`.
 
 ## Choosing a theme
 
@@ -122,13 +147,15 @@ The fallback theme is a complete, small theme. It has:
 - A light and a dark color scheme. The browser setting selects the scheme.
 - Color tokens in `assets/css/siteman-tokens.css`. Site params and a file
   override can change them. See "Change the colours".
-- An optional docs layout, with a sidebar and a table of contents. See "Docs
+- A docs layout, with a sidebar and a table of contents. A site from
+  `siteman-init` has it on. The theme default is the simple layout. See "Docs
   layout".
 - An optional home page hero. See "Home hero".
 - The shortcodes `cards` and `card`. See "Cards".
 
-All the new features are opt-in. A site that sets none of the new params renders
-as before. All URLs in the theme work with a `baseURL` that has a subpath.
+The theme turns each feature on by a param. The `hugo.toml` of a new site sets
+the docs layout. A site that sets no `[params.siteman]` renders the simple
+layout, as before. All URLs in the theme work with a `baseURL` that has a subpath.
 
 ### Change the colours
 
@@ -185,7 +212,8 @@ theme first. See "Updating the shipped theme".
 
 ### Docs layout
 
-Set `layout = "docs"` to get a documentation site. The default is `"simple"`.
+Set `layout = "docs"` to get a documentation site. The `hugo.toml` of a new site
+sets it. The theme default is `"simple"`, so a site with no param renders the simple layout.
 
 ```toml
 [params.siteman]
@@ -207,7 +235,9 @@ The docs layout has:
 - Anchor links on headings.
 
 The site must set `[markup.tableOfContents]` as shown. The table of contents
-reads the heading levels from it.
+reads the heading levels from it. A page with no headings shows no table of
+contents. A site with only a `posts` section shows the posts in the sidebar and
+has no root group.
 
 | Param | Default | Meaning |
 | --- | --- | --- |
@@ -316,13 +346,12 @@ Notes on themes:
   ```bash
   cd examples/themed && devenv shell -- bash .siteman/test-themes.sh
   ```
-- Syna's pinned upstream revision predates current Hugo APIs. The live demo and
-  theme matrix use project-level compatibility overrides for its removed
-  `getJSON` and Sass APIs, a removed analytics partial, and taxonomy pages
-  without section files. The demo keeps its overrides in
-  `examples/demo/.siteman/syna-compat/`. The matrix keeps its fixtures in
-  `examples/themed/.siteman/syna-compat/` and adapts three pinned Syna templates at
-  runtime. Siteman does not install these overrides in other consumer projects.
+- Syna's pinned upstream revision predates current Hugo APIs. The theme matrix
+  uses project-level compatibility overrides for its removed `getJSON` and Sass
+  APIs, a removed analytics partial, and taxonomy pages without section files.
+  The matrix keeps its fixtures in `examples/themed/.siteman/syna-compat/` and
+  adapts three pinned Syna templates at runtime. Siteman does not install these
+  overrides in other consumer projects.
 
 ## Extensions
 
@@ -596,7 +625,8 @@ devenv nesting, so it has no `--refresh-eval-cache` lag. It runs these steps in
 order:
 
 1. `fmt-check` (shfmt) and `lint` (shellcheck) over every shell script.
-2. An offline Syna build of `examples/demo` from the vendored theme snapshot.
+2. An offline siteman-default docs build of `examples/demo`. The step asserts that
+   the build has the docs layout, the hero, the cards, the sidebar, and heading anchors.
 3. `siteman-check` on that build.
 4. `tests/test-deploy.sh`.
 5. `actionlint` over `.github/workflows/*.yml`.

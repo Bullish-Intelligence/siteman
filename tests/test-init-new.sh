@@ -12,11 +12,29 @@ site="$scratch/site"
 new_site "$site"
 for f in .siteman/hugo.toml .siteman/htmltest.yml .siteman/markdownlint.yaml \
   .siteman/vale.ini .siteman/archetypes/default.md \
-  .siteman/themes/siteman-default/theme.toml .siteman/content/posts/hello-world.md .gitignore; do
+  .siteman/themes/siteman-default/theme.toml .siteman/content/posts/hello-world.md .siteman/content/_index.md \
+  .siteman/content/docs/_index.md .siteman/content/docs/getting-started.md .gitignore; do
   [ -f "$site/$f" ] || fail "init did not create $f"
 done
 [ -w "$site/.siteman/hugo.toml" ] || fail "scaffolded hugo.toml is not writable"
-pass "init scaffolds the config, theme, archetype, and example post"
+pass "init scaffolds the config, theme, archetype, and starter content"
+
+# The template turns the docs layout on. Each starter page has a weight and a description.
+grep -qE '^\[params\.siteman\]$' "$site/.siteman/hugo.toml" || fail "hugo.toml has no [params.siteman] table"
+grep -qE '^[[:space:]]*layout = "docs"' "$site/.siteman/hugo.toml" || fail "hugo.toml does not set layout = docs"
+grep -qE '^[[:space:]]*startLevel = 2$' "$site/.siteman/hugo.toml" || fail "hugo.toml has no startLevel"
+grep -qE '^[[:space:]]*endLevel = 3$' "$site/.siteman/hugo.toml" || fail "hugo.toml has no endLevel"
+grep -qxF 'theme = ["siteman-default"]' "$site/.siteman/hugo.toml" || fail "hugo.toml changed the theme line"
+for f in docs/_index.md docs/getting-started.md docs/writing-content.md docs/customizing.md; do
+  grep -q '^weight: ' "$site/.siteman/content/$f" || fail "starter page $f has no weight"
+  grep -q '^description: ' "$site/.siteman/content/$f" || fail "starter page $f has no description"
+done
+grep -q 'cards >}}' "$site/.siteman/content/_index.md" || fail "starter home page has no cards"
+run_logged "$log" "$site" build
+expect_rc 0 "$log" "build of a fresh site"
+grep -q '<body class=layout-docs>' "$site/.siteman/public/index.html" || fail "fresh site has no layout-docs body"
+grep -q 'class=sidebar-section' "$site/.siteman/public/docs/getting-started/index.html" || fail "fresh site has an empty sidebar"
+pass "a fresh site builds with the docs layout and a sidebar"
 
 run_logged "$log" "$site" init
 expect_rc 1 "$log" "second init"
@@ -39,7 +57,27 @@ cmp -s "$site/.siteman/markdownlint.yaml" "$scratch/markdownlint.before" || fail
 cmp -s "$site/.siteman/content/posts/hello-world.md" "$scratch/hello.before" || fail "--force clobbered content"
 cmp -s "$site/.siteman/themes/siteman-default/theme.toml" "$scratch/theme.before" || fail "--force clobbered the theme copy"
 [ -f "$site/.siteman/archetypes/default.md" ] || fail "--force did not restore a missing archetype"
+[ -f "$site/.siteman/content/docs/getting-started.md" ] || fail "init --force removed a starter page"
+grep -q 'layout = "docs"' "$site/.siteman/hugo.toml" || fail "--force did not restore the template config"
 pass "--force refreshes hugo.toml, restores missing files, keeps other edits"
+
+# --- init --force never brings back starter content -----------------------
+rm "$site/.siteman/content/docs/customizing.md"
+rm -r "$site/.siteman/content/_index.md"
+run_logged "$log" "$site" init --force
+expect_rc 0 "$log" "second init --force"
+[ ! -e "$site/.siteman/content/docs/customizing.md" ] || fail "--force restored a deleted starter page"
+[ ! -e "$site/.siteman/content/_index.md" ] || fail "--force restored a deleted home page"
+# A site that has its own content gets no starter pages on --force.
+own="$scratch/own-site"
+mkdir -p "$own/.siteman/content"
+printf -- '---\ntitle: Mine\n---\n\nText.\n' >"$own/.siteman/content/mine.md"
+run_logged "$log" "$own" init --force
+expect_rc 0 "$log" "init --force in a site with content"
+[ ! -e "$own/.siteman/content/docs" ] && [ ! -e "$own/.siteman/content/_index.md" ] && [ ! -e "$own/.siteman/content/posts/hello-world.md" ] ||
+  fail "--force added starter content to an existing site"
+pass "--force never adds or restores starter content"
+in_site "$site" init --force >/dev/null
 
 # --- init reports real copy errors (a read-only target dir) ---------------
 if [ "$(id -u)" -ne 0 ]; then
@@ -104,6 +142,8 @@ run_logged "$log" "$n" new posts/first-post
 expect_rc 0 "$log" "new"
 [ -f "$n/.siteman/content/posts/first-post.md" ] || fail "new did not create content/posts/first-post.md"
 grep -q '^title: ' "$n/.siteman/content/posts/first-post.md" || fail "new did not apply the archetype"
+grep -q '^weight: ' "$n/.siteman/content/posts/first-post.md" || fail "the archetype has no weight"
+grep -q '^description: ' "$n/.siteman/content/posts/first-post.md" || fail "the archetype has no description"
 pass "new creates a file from the archetype"
 
 run_logged "$log" "$n" new posts/second-post.md

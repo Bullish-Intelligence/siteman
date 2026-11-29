@@ -1,6 +1,5 @@
 ---
 title: "Why siteman"
-fragment: content
 date: 2026-10-01
 draft: false
 tags: ["intro", "devenv"]
@@ -21,4 +20,4 @@ siteman moves it into a devenv module. You import the module and get:
 Keep the whole site in `.siteman/`. Track its source files and configuration.
 
 Files are the source of truth. Only the scripts do things. Read the
-[quickstart](../../docs/quickstart/) to try it.
+[quickstart]({{< relref "getting-started/quickstart.md" >}}) to try it.
