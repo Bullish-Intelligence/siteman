@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 — 2026-11-29
 
 - Add color tokens to `siteman-default` in `assets/css/siteman-tokens.css`. It has light values and a dark block.
 - Add the site params `[params.siteman.colors.light]` and `[params.siteman.colors.dark]`. The theme emits one `<style>` block for them, before the `siteman/head-extra.html` slot.
