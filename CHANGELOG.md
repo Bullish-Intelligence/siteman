@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.1 — 2026-11-29
 
 - Automatically enable GitHub Pages during `siteman-init --deploy=github-pages`.
 - Select GitHub Actions as the Pages build source. Preserve custom domains and HTTPS settings.
