@@ -70,3 +70,46 @@ expect_log() {
 write_post() {
   printf -- '---\ntitle: %s\n---\n\n%s\n' "$2" "$3" >"$1/.siteman/content/posts/$2.md"
 }
+
+# Stub GitHub requests so deployment tests cannot change a hosted repository.
+mock_github_pages() {
+  mkdir -p "$scratch/bin"
+  export PATH="$scratch/bin:$PATH"
+  export SITEMAN_TEST_GH_LOG="$scratch/gh.log"
+  export SITEMAN_TEST_PAGES=workflow
+  cat >"$scratch/bin/gh" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >>"$SITEMAN_TEST_GH_LOG"
+case "$*" in
+  'repo view git@github.com:example/site.git --json url --jq .url')
+    [ "$SITEMAN_TEST_PAGES" != auth-failure ] || exit 1
+    echo https://github.com/example/site
+    ;;
+  'api --hostname github.com --include --method GET repos/example/site/pages --jq .build_type')
+    case "$SITEMAN_TEST_PAGES" in
+      missing | unsupported-plan) printf 'HTTP/2.0 404 Not Found\n\n{}\n'; exit 1 ;;
+      forbidden) printf 'HTTP/2.0 403 Forbidden\n\n{}\n'; exit 1 ;;
+      unavailable) printf 'HTTP/2.0 503 Service Unavailable\n\n{}\n'; exit 1 ;;
+      denied) printf 'HTTP/2.0 200 OK\n\nlegacy\n' ;;
+      *) printf 'HTTP/2.0 200 OK\nContent-Type: application/json\n\n%s\n' "$SITEMAN_TEST_PAGES" ;;
+    esac
+    ;;
+  'api --hostname github.com --method POST repos/example/site/pages -f build_type=workflow' | \
+    'api --hostname github.com --method PUT repos/example/site/pages -f build_type=workflow')
+    [ "$SITEMAN_TEST_PAGES" != denied ] || exit 1
+    if [ "$SITEMAN_TEST_PAGES" = unsupported-plan ]; then
+      echo 'gh: Your current plan does not support GitHub Pages for this repository. (HTTP 422)' >&2
+      exit 1
+    fi
+    ;;
+  *) echo "unexpected GitHub request: $*" >&2; exit 2 ;;
+esac
+MOCK
+  chmod +x "$scratch/bin/gh"
+}
+
+github_origin() {
+  git -C "$1" init -q
+  git -C "$1" remote add origin git@github.com:example/site.git
+}

@@ -9,6 +9,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
 template="$SITEMAN_ROOT/templates/deploy/github-pages.yml"
 site="$scratch/site"
 new_site "$site"
+mock_github_pages
+github_origin "$site"
 in_site "$site" init --deploy=github-pages >/dev/null
 workflow="$site/.github/workflows/siteman-deploy-github-pages.yml"
 log="$scratch/check.log"

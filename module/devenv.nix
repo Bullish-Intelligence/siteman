@@ -81,6 +81,7 @@ in
       pkgs.hugo # NOTE: must be the *extended* build (Sass/WebP). Verify with `hugo env`.
       pkgs.go # required by Hugo's module system (theme fetching)
       pkgs.git
+      pkgs.gh # GitHub Pages setup during deployment init
       pkgs.htmltest # broken-link checking for siteman-check
       pkgs.markdownlint-cli2 # markdown linting for siteman-check
       pkgs.vale # prose linting for siteman-check

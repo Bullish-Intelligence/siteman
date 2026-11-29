@@ -21,7 +21,8 @@ hooks. A new theme list names the extension themes before siteman-default.
 
   --force          Refresh an existing site's config. Also allows a new site
                    inside a directory that already belongs to a parent site.
-  --deploy TARGET  Scaffold only the deploy workflow. Supported: github-pages.
+  --deploy TARGET  Write the workflow and configure Pages through authenticated
+                   GitHub CLI access. Supported: github-pages.
   -h, --help       Show this text.
 USAGE
 }
@@ -76,6 +77,7 @@ fi
 
 if [ -n "$deploy_target" ]; then
   siteman_deploy_scaffold "$root" "$force"
+  siteman_deploy_configure_pages "$root"
   exit 0
 fi
 

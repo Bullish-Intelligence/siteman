@@ -70,7 +70,7 @@ siteman-check       # lint markdown + check for broken links
 
 | Script          | Purpose                                                       |
 | --------------- | ------------------------------------------------------------ |
-| `siteman-init`  | Scaffold a new site (config, theme, content, `.gitignore`). `--force` refreshes `hugo.toml`. `--deploy=github-pages` writes the deploy workflow. |
+| `siteman-init`  | Scaffold a new site (config, theme, content, `.gitignore`). `--force` refreshes `hugo.toml`. `--deploy=github-pages` writes the workflow and configures GitHub Pages. |
 | `siteman-new`   | New content from an archetype: `siteman-new posts/my-title`. |
 | `siteman-serve` | Live-reload dev server.                                      |
 | `siteman-build` | Production build into `.siteman/public/`.                             |
@@ -392,7 +392,8 @@ if any check failed:
   Internal links only by default; set `CheckExternal: true` to also validate
   external URLs.
 - **Deploy workflow** checks with `actionlint`, confirms its artifact path and
-  GitHub Pages settings, and warns if `devenv.lock` is not tracked.
+  required workflow settings, and warns if `devenv.lock` is not tracked.
+  These checks run offline. Deployment setup configures the hosted Pages settings.
 
 All three config files are scaffolded by `siteman-init` and are yours to edit
 (they are never overwritten). Run it in your dev loop or in CI to catch dead
@@ -400,16 +401,31 @@ links, formatting drift, and prose slips.
 
 ## Deploying to GitHub Pages
 
-In a consuming repo, run:
+Set the consuming repo's `origin` remote to GitHub. Authenticate the GitHub
+command-line interface (CLI) with `gh auth login`. Then run:
 
 ```bash
 siteman-init --deploy=github-pages
 ```
 
-Commit `.github/workflows/siteman-deploy-github-pages.yml` and set **Settings →
-Pages → Build and deployment → Source** to **GitHub Actions**. The workflow gets
-the correct base URL from GitHub, including project-page paths and custom
-domains. Track `devenv.lock` so the runner uses the pinned toolchain.
+The command writes `.github/workflows/siteman-deploy-github-pages.yml`, enables
+Pages, and selects GitHub Actions as its build source. It resolves the repository
+from `origin`, even when `GH_REPO` names another repository. Repeated setup keeps
+configured Pages unchanged. Switching an existing Pages site preserves its custom
+domain and HTTPS settings.
+
+Your account must have permission to manage Pages settings. A classic token needs
+`repo` scope. A fine-grained token needs Pages write and Administration write
+permissions. Setup reports access errors and keeps the workflow for retry.
+Fix access, then run the command again.
+
+GitHub Pages must be available for the repository's visibility and account plan.
+Private repositories need a supported paid plan. Setup reports plan restrictions;
+it does not change repository visibility or billing.
+
+Commit and push the workflow and `devenv.lock`. The workflow uses the standard
+GitHub Actions token. It gets the correct base URL from GitHub, including project
+paths and custom domains. No additional repository secret is required.
 
 Do not add `CNAME` or `.nojekyll` files. Set a custom domain in GitHub Pages and
 configure DNS with your provider. The workflow uploads hidden files, including
@@ -484,6 +500,9 @@ devenv shell -- bash tests/smoke-consumer.sh
 `tests/test-deploy.sh` checks that:
 
 - `siteman-init --deploy=github-pages` writes a marked, writable, valid workflow.
+- Deployment setup enables Pages and selects GitHub Actions through authenticated CLI access.
+- Repeated setup preserves configured Pages. Access and service errors fail setup.
+- Setup resolves `origin` explicitly and preserves the workflow when setup fails.
 - A second run does nothing.
 - Drift keeps your workflow and writes a `.siteman-new` sidecar.
 - `--force` restores the template.

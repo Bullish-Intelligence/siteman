@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Automatically enable GitHub Pages during `siteman-init --deploy=github-pages`.
+- Select GitHub Actions as the Pages build source. Preserve custom domains and HTTPS settings.
+- Include the GitHub CLI in consumer environments. Report setup errors with retry instructions.
+- Test Pages setup offline with simulated GitHub responses.
+- Explain GitHub plan restrictions when Pages setup fails for a private repository.
+
 ## v0.2.0 — 2026-11-29
 
 - Breaking: keep each consumer site inside `.siteman/`, including content,

@@ -2,23 +2,11 @@
 # Exercise GitHub Pages scaffolding and its build checks in scratch sites.
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export SITEMAN_ROOT="${SITEMAN_ROOT:-$repo_root/module}"
-export GOPROXY=off
+# shellcheck source=helpers.sh
+source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
+mock_github_pages
 
 template="$SITEMAN_ROOT/templates/deploy/github-pages.yml"
-scratch="$(mktemp -d)"
-trap 'rm -rf "$scratch"' EXIT
-
-fail() {
-  echo "FAIL: $*" >&2
-  exit 1
-}
-
-pass() {
-  echo "PASS: $*"
-}
-
 init_at() {
   local site="$1"
   shift
@@ -42,6 +30,7 @@ normalize_path() {
 
 site="$scratch/scaffold"
 mkdir -p "$site"
+github_origin "$site"
 init_at "$site" --deploy=github-pages >/dev/null
 workflow="$site/.github/workflows/siteman-deploy-github-pages.yml"
 [ -f "$workflow" ] || fail "deploy workflow was not created"
@@ -91,6 +80,7 @@ pass "unsupported targets fail without writing files"
 
 existing="$scratch/existing"
 mkdir -p "$existing"
+github_origin "$existing"
 init_at "$existing" >/dev/null
 printf '\n# preserve this user setting\n' >>"$existing/.siteman/hugo.toml"
 before="$(cksum <"$existing/.siteman/hugo.toml")"
@@ -134,18 +124,63 @@ pass "hidden static files reach public and the workflow uploads them"
 
 check_site="$scratch/check"
 mkdir -p "$check_site"
+github_origin "$check_site"
 init_at "$check_site" >/dev/null
 init_at "$check_site" --deploy=github-pages >/dev/null
 (cd "$check_site" && bash "$SITEMAN_ROOT/scripts/siteman-check.sh") >"$scratch/check-good.log" 2>&1 || {
   cat "$scratch/check-good.log" >&2
   fail "siteman-check rejected a valid deploy workflow"
 }
-grep -q 'confirm Settings → Pages' "$scratch/check-good.log" || fail "deploy check did not report the manual Pages setting"
+grep -q 'GitHub settings are configured by siteman-init' "$scratch/check-good.log" || fail "deploy check did not explain hosted settings"
 sed -i 's/^publishDir.*/publishDir = "elsewhere"/' "$check_site/.siteman/hugo.toml"
 if (cd "$check_site" && bash "$SITEMAN_ROOT/scripts/siteman-check.sh") >"$scratch/check-bad.log" 2>&1; then
   fail "siteman-check accepted a mismatched publishDir"
 fi
 grep -q 'does not match publishDir' "$scratch/check-bad.log" || fail "publishDir mismatch was not reported"
 pass "siteman-check accepts a valid workflow and rejects a mismatched publishDir"
+
+# Each setup resolves origin explicitly, even when GH_REPO names another repo.
+export GH_REPO=other/wrong
+for state in workflow missing legacy; do
+  export SITEMAN_TEST_PAGES="$state"
+  : >"$SITEMAN_TEST_GH_LOG"
+  init_at "$site" --deploy=github-pages >"$scratch/setup.log" 2>&1 || fail "$state setup failed"
+  case "$state" in
+    workflow)
+      [ "$(wc -l <"$SITEMAN_TEST_GH_LOG")" -eq 2 ] || fail "configured Pages caused a write"
+      ;;
+    missing) grep -q -- '--method POST .* -f build_type=workflow$' "$SITEMAN_TEST_GH_LOG" || fail "missing Pages was not enabled" ;;
+    legacy) grep -q -- '--method PUT .* -f build_type=workflow$' "$SITEMAN_TEST_GH_LOG" || fail "legacy Pages was not switched" ;;
+  esac
+done
+pass "setup enables Pages, switches legacy Pages, and preserves configured Pages"
+
+for state in auth-failure forbidden unavailable denied unsupported-plan; do
+  export SITEMAN_TEST_PAGES="$state"
+  : >"$SITEMAN_TEST_GH_LOG"
+  if init_at "$site" --deploy=github-pages >"$scratch/setup.log" 2>&1; then
+    fail "$state setup returned success"
+  fi
+  if [[ "$state" != denied && "$state" != unsupported-plan ]] && grep -Eq -- '--method (POST|PUT)' "$SITEMAN_TEST_GH_LOG"; then
+    fail "$state setup attempted to change Pages"
+  fi
+  grep -q 'siteman: .*' "$scratch/setup.log" || fail "$state setup lacked an error"
+  if [ "$state" = unsupported-plan ]; then
+    grep -q 'needs a GitHub plan that supports Pages' "$scratch/setup.log" || fail "plan restriction lacked a remedy"
+  fi
+done
+pass "access and service failures stop setup without a false success"
+
+export SITEMAN_TEST_PAGES=workflow
+no_remote="$scratch/no-remote"
+mkdir -p "$no_remote"
+: >"$SITEMAN_TEST_GH_LOG"
+if init_at "$no_remote" --deploy=github-pages >"$scratch/setup.log" 2>&1; then
+  fail "setup without origin returned success"
+fi
+grep -q 'add a GitHub origin remote' "$scratch/setup.log" || fail "missing origin error lacked a remedy"
+[ ! -s "$SITEMAN_TEST_GH_LOG" ] || fail "missing origin setup contacted GitHub"
+[ -f "$no_remote/.github/workflows/siteman-deploy-github-pages.yml" ] || fail "failed setup removed the workflow"
+pass "missing origin fails with a remedy and keeps the workflow for retry"
 
 echo "ALL DEPLOY CASES PASSED"

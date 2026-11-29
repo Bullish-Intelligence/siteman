@@ -1,5 +1,57 @@
 #!/usr/bin/env bash
-# GitHub Pages workflow scaffolding and validation.
+# GitHub Pages setup and workflow validation.
+
+siteman_deploy_configure_pages() {
+  local root="$1" origin repo_url host repo response build_type method
+
+  if ! command -v gh >/dev/null 2>&1; then
+    echo "siteman: GitHub CLI is missing; enter the devenv shell and retry" >&2
+    return 1
+  fi
+  if ! origin="$(git -C "$root" remote get-url origin 2>/dev/null)"; then
+    echo "siteman: add a GitHub origin remote, then retry deployment setup" >&2
+    return 1
+  fi
+  if ! repo_url="$(gh repo view "$origin" --json url --jq .url)"; then
+    echo "siteman: cannot access origin; authenticate with gh auth login, then retry" >&2
+    return 1
+  fi
+  if [[ ! "$repo_url" =~ ^https://([^/]+)/([^/]+/[^/]+)$ ]]; then
+    echo "siteman: GitHub returned an invalid repository URL: $repo_url" >&2
+    return 1
+  fi
+  host="${BASH_REMATCH[1]}"
+  repo="${BASH_REMATCH[2]}"
+
+  if response="$(gh api --hostname "$host" --include --method GET "repos/$repo/pages" --jq .build_type 2>&1)"; then
+    build_type="${response##*$'\n'}"
+    if [ "$build_type" = workflow ]; then
+      echo "siteman: GitHub Pages already uses GitHub Actions for $repo"
+      return 0
+    fi
+    method=PUT
+  elif grep -Eq '^HTTP/[0-9.]+ 404([[:space:]]|$)' <<<"$response"; then
+    method=POST
+  else
+    printf '%s\n' "$response" >&2
+    echo "siteman: cannot read GitHub Pages settings; check repository access and retry" >&2
+    return 1
+  fi
+
+  # Change only the build source. Preserve custom domains and HTTPS settings.
+  if ! response="$(gh api --hostname "$host" --method "$method" "repos/$repo/pages" -f build_type=workflow 2>&1)"; then
+    printf '%s\n' "$response" >&2
+    if [[ "$response" == *'Your current plan does not support GitHub Pages'* ]]; then
+      echo "siteman: this repository needs a GitHub plan that supports Pages, or public visibility" >&2
+    else
+      echo "siteman: cannot configure GitHub Pages; check the API error and permission to manage Pages settings" >&2
+      echo "siteman: the token needs repo scope, or Pages write and Administration write permissions" >&2
+    fi
+    echo "siteman: resolve this error, then rerun siteman-init --deploy=github-pages" >&2
+    return 1
+  fi
+  echo "siteman: configured GitHub Pages to use GitHub Actions for $repo"
+}
 
 siteman_deploy_scaffold() {
   local root="$1"
@@ -149,6 +201,6 @@ siteman_deploy_check() {
     echo "siteman: warning: .siteman/static/.nojekyll is not needed by this Pages workflow" >&2
   fi
 
-  echo "siteman: confirm Settings → Pages → Build and deployment → Source is GitHub Actions"
+  echo "siteman: GitHub settings are configured by siteman-init --deploy=github-pages"
   return "$rc"
 }
