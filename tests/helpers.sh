@@ -68,5 +68,5 @@ expect_log() {
 
 # write_post <site> <name> <body>: write content/posts/<name>.md with a title.
 write_post() {
-  printf -- '---\ntitle: %s\n---\n\n%s\n' "$2" "$3" >"$1/content/posts/$2.md"
+  printf -- '---\ntitle: %s\n---\n\n%s\n' "$2" "$3" >"$1/.siteman/content/posts/$2.md"
 }

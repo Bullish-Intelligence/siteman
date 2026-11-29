@@ -9,7 +9,7 @@ usage() {
 usage: siteman-build [HUGO_FLAGS...]
 
 Build the site for production (--gc --minify) into the publish directory
-(publishDir in .siteman/hugo.toml, "public" by default). Any extra flags
+(publishDir in .siteman/hugo.toml, ".siteman/public" by default). Any extra flags
 pass through to hugo, e.g. siteman-build --baseURL https://example.com/.
 
 The build runs the pre-build hooks of the site extensions before Hugo and the

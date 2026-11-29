@@ -8,7 +8,7 @@ usage() {
   cat <<'USAGE'
 usage: siteman-new <path>
 
-Create a content file from an archetype. The path is relative to content/ and
+Create a content file from an archetype. The path is relative to .siteman/content/ and
 works from any directory inside the site. The .md suffix is optional.
 example: siteman-new posts/my-title
 USAGE

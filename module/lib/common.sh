@@ -6,7 +6,7 @@
 #     module directory (containing scripts/, lib/, templates/).
 #   - The "site root" is the consuming repo's root: the nearest ancestor of the
 #     current directory that contains a .siteman/ folder.
-#   - All Hugo invocations run from the site root with the hidden config.
+#   - All Hugo invocations run inside .siteman/. Hooks run from the site root.
 set -euo pipefail
 
 SITEMAN_CONFIG=".siteman/hugo.toml"
@@ -30,28 +30,27 @@ siteman_find_root() {
 # the site config wins every conflict. Extension files sort by extension name.
 # A site with no extensions gets the site config alone.
 siteman_config_list() {
-  local list="" f
+  local list="" f root
+  root="$(siteman_find_root)" || return 1
   if [ -n "${SITEMAN_EXTENSIONS_DIR:-}" ] && [ -d "$SITEMAN_EXTENSIONS_DIR/hugo.d" ]; then
     for f in "$SITEMAN_EXTENSIONS_DIR"/hugo.d/*.toml; do
       [ -e "$f" ] || continue
       list="$list$f,"
     done
   fi
-  printf '%s%s\n' "$list" "$SITEMAN_CONFIG"
+  printf '%s%s\n' "$list" "$root/$SITEMAN_CONFIG"
 }
 
-# Run Hugo from the site root with the hidden config injected. Hugo requires an
-# absolute cache dir, so it is resolved from the (known) root here rather than
-# via a relative env var.
+# Run Hugo inside .siteman/ with the merged config and an absolute cache path.
 siteman_hugo() {
   local root config
   root="$(siteman_find_root)" || return 1
   config="$(siteman_config_list)"
-  (cd "$root" && HUGO_CACHEDIR="$root/.siteman/.cache" hugo --config "$config" "$@")
+  (cd "$root/.siteman" && HUGO_CACHEDIR="$root/.siteman/.cache" hugo --config "$config" "$@")
 }
 
-# Print the publish directory exactly as Hugo reports it (relative to the site
-# root, or absolute). Honors `publishDir` from .siteman/hugo.toml. Fails when
+# Print the publish directory exactly as Hugo reports it (relative to
+# .siteman/, or absolute). Honors `publishDir` from .siteman/hugo.toml. Fails when
 # Hugo cannot read the config.
 siteman_publish_dir() {
   local json dir
@@ -89,7 +88,7 @@ siteman_publish_path() {
   dir="$(siteman_publish_dir)" || return 1
   case "$dir" in
     /*) ;;
-    *) dir="$root/$dir" ;;
+    *) dir="$root/.siteman/$dir" ;;
   esac
   siteman_normalize_path "$dir"
 }
@@ -116,9 +115,9 @@ siteman_warn_stale_vendor() {
   while IFS= read -r mod; do
     mod="${mod//\"/}"
     if ! grep -qF -- "$mod" "_vendor/modules.txt"; then
-      echo "siteman: warning: '$mod' is in the config but not in _vendor/; run 'hugo mod vendor' to refresh the snapshot" >&2
+      echo "siteman: warning: '$mod' is in the config but not in _vendor/; run 'siteman-hugo mod vendor' to refresh the snapshot" >&2
     fi
-  done < <(grep -v '^[[:space:]]*#' "$SITEMAN_CONFIG" 2>/dev/null |
+  done < <(grep -v '^[[:space:]]*#' "hugo.toml" 2>/dev/null |
     grep -Eo '"[a-z0-9-]+(\.[a-z0-9-]+)+/[^"]+"' || true)
 }
 
@@ -130,12 +129,12 @@ siteman_sync() {
   local root
   root="$(siteman_find_root)" || return 1
   (
-    cd "$root" || exit 1
+    cd "$root/.siteman" || exit 1
 
     # Vendored themes win: if the site committed a `_vendor/` snapshot (via
-    # `hugo mod vendor`), Hugo builds straight from it. Skip the network fetch
+    # `siteman-hugo mod vendor`), Hugo builds straight from it. Skip the network fetch
     # entirely so serve/build stay fully offline and deterministic. Refresh the
-    # snapshot deliberately with `hugo mod vendor` when you want newer themes.
+    # snapshot deliberately with `siteman-hugo mod vendor` when you want newer themes.
     # The snapshot does not track config edits, so a new theme needs a refresh;
     # siteman only warns about that, it does not re-vendor.
     if [ -d "_vendor" ]; then
@@ -152,7 +151,7 @@ siteman_sync() {
     # baseURL ("https://…" — the quote is followed by the scheme, not a bare host).
     # Comment lines are stripped first so the commented example in the shipped
     # template (a real github.com/... path) doesn't trigger a spurious sync.
-    if ! grep -v '^[[:space:]]*#' "$SITEMAN_CONFIG" 2>/dev/null |
+    if ! grep -v '^[[:space:]]*#' "hugo.toml" 2>/dev/null |
       grep -Eq '"[a-z0-9-]+(\.[a-z0-9-]+)+/[^"]+"'; then
       exit 0
     fi
@@ -297,8 +296,8 @@ siteman_run_hooks() {
 
   root="$(siteman_find_root)" || return 1
   if ! pub="$(siteman_publish_path)"; then
-    echo "siteman: could not read publishDir; assuming 'public'" >&2
-    pub="$root/public"
+    echo "siteman: could not read publishDir; assuming '.siteman/public'" >&2
+    pub="$root/.siteman/public"
   fi
 
   for hook in "${hooks[@]}"; do

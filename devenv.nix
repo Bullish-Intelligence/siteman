@@ -19,7 +19,7 @@
   ];
 
   # Glob of every shell script we lint/format.
-  env.SITEMAN_SH = "module/lib/*.sh module/scripts/*.sh examples/*/*.sh tests/*.sh";
+  env.SITEMAN_SH = "module/lib/*.sh module/scripts/*.sh examples/*/.siteman/*.sh tests/*.sh";
 
   # Lint every shell script in the module, examples, and deploy harness.
   scripts.lint.exec = ''
@@ -58,14 +58,14 @@
     (
       cd examples/demo
       bash "$SITEMAN_ROOT/scripts/siteman-init.sh" --force >/dev/null
-      if [ ! -d _vendor ]; then
-        ln -s ../themed/_vendor _vendor
-        trap 'rm -f _vendor' EXIT
+      if [ ! -d .siteman/_vendor ]; then
+        ln -s ../../themed/.siteman/_vendor .siteman/_vendor
+        trap 'rm -f .siteman/_vendor' EXIT
       fi
-      grep -qF 'github.com/okkur/syna v0.17.5-0.20250707074158-f455cc27ca5e' _vendor/modules.txt
+      grep -qF 'github.com/okkur/syna v0.17.5-0.20250707074158-f455cc27ca5e' .siteman/_vendor/modules.txt
       export GOPROXY=off
       bash "$SITEMAN_ROOT/scripts/siteman-build.sh" >/dev/null
-      grep -qF 'content="Syna"' public/index.html
+      grep -qF 'content="Syna"' .siteman/public/index.html
       bash "$SITEMAN_ROOT/scripts/siteman-check.sh"
     )
 
@@ -76,7 +76,7 @@
     actionlint .github/workflows/*.yml
 
     echo "── command tests ──"
-    for t in test-check test-init-new test-publishdir test-deploy-checks test-cli test-extensions; do
+    for t in test-check test-init-new test-publishdir test-deploy-checks test-cli test-extensions test-layout; do
       echo "· $t"
       bash "tests/$t.sh"
     done
@@ -92,7 +92,7 @@
   scripts.ci-themed.exec = ''
     set -euo pipefail
     cd "$DEVENV_ROOT/examples/themed"
-    exec devenv shell --refresh-eval-cache -- bash test-themes.sh
+    exec devenv shell --refresh-eval-cache -- bash .siteman/test-themes.sh
   '';
 
   enterShell = ''

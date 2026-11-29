@@ -1,7 +1,7 @@
 ---
 fragment: hero
 weight: 10
-title: Keep the site files. Drop the setup.
+title: Keep the whole site in one directory.
 subtitle: siteman adds a pinned Hugo and site commands to a devenv project. Your content stays in your repository.
 background: dark
 minHeight: 340px

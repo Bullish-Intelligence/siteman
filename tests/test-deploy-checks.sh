@@ -55,7 +55,7 @@ mutate 's|--baseURL "\$\{\{ steps.pages.outputs.base_url \}\}/"||' 'build must p
 mutate 's|steps.pages.outputs.base_url|steps.pages.outputs.other|' 'build must pass configure-pages base_url' \
   "a --baseURL that ignores the configure-pages output fails"
 
-mutate 's|path: \./public|path: ./dist|' 'does not match publishDir' \
+mutate 's|path: \./\.siteman/public|path: ./dist|' 'does not match publishDir' \
   "a wrong artifact path fails"
 
 mutate 's/^    runs-on: .*$/    runs-on-typo: ubuntu-latest/' 'actionlint reported a workflow error' \

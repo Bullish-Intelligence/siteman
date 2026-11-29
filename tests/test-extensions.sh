@@ -44,13 +44,13 @@ grep -qxF '/.siteman/ext/' "$plain/.gitignore" || fail "gitignore lacks /.sitema
 run_logged "$log" "$plain" build
 expect_rc 0 "$log" "plain build"
 [ ! -e "$plain/.siteman/ext" ] || fail "a site without extensions got .siteman/ext/"
-if grep -q 'ext-marker' "$plain/public/index.html"; then fail "the empty slots wrote output"; fi
+if grep -q 'ext-marker' "$plain/.siteman/public/index.html"; then fail "the empty slots wrote output"; fi
 pass "a site without extensions builds as before and the slots stay empty"
 
 # --- helper commands --------------------------------------------------------
-mkdir -p "$plain/content/posts/deep"
-[ "$(cd "$plain/content/posts/deep" && siteman root)" = "$plain" ] || fail "siteman-root printed a wrong root"
-[ "$(in_site "$plain" publish-dir)" = "$plain/public" ] || fail "siteman-publish-dir printed a wrong path"
+mkdir -p "$plain/.siteman/content/posts/deep"
+[ "$(cd "$plain/.siteman/content/posts/deep" && siteman root)" = "$plain" ] || fail "siteman-root printed a wrong root"
+[ "$(in_site "$plain" publish-dir)" = "$plain/.siteman/public" ] || fail "siteman-publish-dir printed a wrong path"
 in_site "$plain" hugo config --format json | grep -q '"publishdir": "public"' || fail "siteman-hugo did not pass its arguments"
 run_logged "$log" "$scratch" root
 expect_rc 1 "$log" "siteman-root outside a site"
@@ -99,7 +99,7 @@ grep -qxF '/.siteman/ext/' "$site/.gitignore" || fail "init did not add /.sitema
 pass "init copies the theme, lists it, adds gitignore lines, and runs the init hook"
 
 # The hook gets the documented environment and runs in the site root.
-want="alpha|init|$SITEMAN_ROOT|$site|$site/public|$site/.siteman/ext/alpha|$site"
+want="alpha|init|$SITEMAN_ROOT|$site|$site/.siteman/public|$site/.siteman/ext/alpha|$site"
 [ "$(head -n 1 "$ORDER_LOG")" = "$want" ] || fail "hook environment: $(head -n 1 "$ORDER_LOG") (wanted $want)"
 pass "a hook gets SITEMAN_ROOT, SITEMAN_SITE_ROOT, SITEMAN_PUBLISH_DIR, SITEMAN_EXT_DIR, and runs in the site root"
 
@@ -115,7 +115,7 @@ pass "init never overwrites an extension theme file"
 run_logged "$log" "$site" build --baseURL https://example.com/sub/
 expect_rc 0 "$log" "build with extensions"
 [ "$(stages)" = "alpha|pre-build beta|pre-build alpha|post-build beta|post-build " ] || fail "build hooks ran as: $(stages)"
-html="$site/public/index.html"
+html="$site/.siteman/public/index.html"
 grep -q 'name=ext-marker content="/sub/ext-marker"' "$html" || fail "head-extra lacks the relURL marker"
 grep -q 'id=body-end-marker' "$html" || fail "body-end marker is missing"
 grep -q 'name=ext-param content="from-alpha"' "$html" || fail "the extension param is missing"
@@ -153,14 +153,14 @@ expect_log "$log" "skipping extension check hooks" "failing post-build hook in c
 pass "a failing post-build hook fails siteman-check and skips the check hooks"
 
 # --- a failing hook stops the build -----------------------------------------
-rm -rf "$site/public"
+rm -rf "$site/.siteman/public"
 : >"$ORDER_LOG"
 FAIL_AT=alpha:pre-build run_logged "$log" "$site" build
 expect_rc 1 "$log" "build with a failing pre-build hook"
 expect_log "$log" "extension 'alpha' failed at stage 'pre-build' (exit 7)" "failing pre-build hook"
 expect_log "$log" "pre-build hook failed; build stopped" "failing pre-build hook"
 [ "$(stages)" = "alpha|pre-build " ] || fail "later hooks ran after a failing pre-build hook: $(stages)"
-[ ! -e "$site/public/index.html" ] || fail "Hugo ran after a failing pre-build hook"
+[ ! -e "$site/.siteman/public/index.html" ] || fail "Hugo ran after a failing pre-build hook"
 FAIL_AT=beta:pre-build run_logged "$log" "$site" check
 expect_rc 1 "$log" "check with a failing pre-build hook"
 expect_log "$log" "build failed" "check with a failing pre-build hook"
@@ -188,7 +188,7 @@ pass "serve runs the pre-build hooks before it starts and stops on a failure"
 FAIL_AT=beta:clean run_logged "$log" "$site" clean
 expect_rc 1 "$log" "clean with a failing clean hook"
 [ ! -e "$site/.siteman/ext" ] || fail "clean left .siteman/ext/ after a failing clean hook"
-[ ! -e "$site/public" ] || fail "clean left public/ after a failing clean hook"
+[ ! -e "$site/.siteman/public" ] || fail "clean left public/ after a failing clean hook"
 [ "$(stages)" = "alpha|clean beta|clean " ] || fail "clean hooks ran as: $(stages)"
 grep -q 'init.marker' "$ORDER_LOG.clean" || fail "a clean hook did not see the extension state"
 run_logged "$log" "$site" clean

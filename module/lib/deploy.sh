@@ -79,7 +79,7 @@ siteman_deploy_check() {
       rc=1
     fi
 
-    if publish_dir="$(siteman_publish_dir)"; then
+    if publish_dir="$(siteman_publish_path)"; then
       artifact_path="$(awk '
         /uses:[[:space:]]*actions\/upload-pages-artifact@/ { in_upload = 1; next }
         in_upload && /^[[:space:]]*-[[:space:]]/ { exit }
@@ -91,7 +91,7 @@ siteman_deploy_check() {
         }
       ' "$workflow")"
 
-      normalized_publish="$(siteman_deploy_normalize_path "$publish_dir")"
+      normalized_publish="$(siteman_deploy_normalize_path "${publish_dir#"$root"/}")"
       normalized_artifact="$(siteman_deploy_normalize_path "$artifact_path")"
       if [ -n "$normalized_publish" ] && [ "$normalized_artifact" = "$normalized_publish" ]; then
         echo "    artifact path matches publishDir ($normalized_publish)"
@@ -142,11 +142,11 @@ siteman_deploy_check() {
     echo "siteman: warning: devenv.lock is not tracked; commit it so CI uses the pinned toolchain" >&2
   fi
 
-  if [ -f "$root/static/CNAME" ]; then
-    echo "siteman: warning: static/CNAME is ignored by this Pages workflow; set a custom domain in GitHub" >&2
+  if [ -f "$root/.siteman/static/CNAME" ]; then
+    echo "siteman: warning: .siteman/static/CNAME is ignored by this Pages workflow; set a custom domain in GitHub" >&2
   fi
-  if [ -f "$root/static/.nojekyll" ]; then
-    echo "siteman: warning: static/.nojekyll is not needed by this Pages workflow" >&2
+  if [ -f "$root/.siteman/static/.nojekyll" ]; then
+    echo "siteman: warning: .siteman/static/.nojekyll is not needed by this Pages workflow" >&2
   fi
 
   echo "siteman: confirm Settings → Pages → Build and deployment → Source is GitHub Actions"

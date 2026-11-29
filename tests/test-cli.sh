@@ -40,21 +40,25 @@ expect_log "$log" "bogus-hugo-flag" "build --bogus-hugo-flag"
 pass "build passes unknown flags to hugo, which rejects them"
 
 # --- siteman_sync leaves the caller's directory alone ---------------------
-mkdir -p "$site/content/posts"
+mkdir -p "$site/.siteman/content/posts"
 cwd_after="$(
-  cd "$site/content/posts"
+  cd "$site/.siteman/content/posts"
   # shellcheck source=../module/lib/common.sh
   source "$SITEMAN_ROOT/lib/common.sh"
   siteman_sync
   pwd
 )"
-[ "$cwd_after" = "$site/content/posts" ] || fail "siteman_sync changed the directory to $cwd_after"
+[ "$cwd_after" = "$site/.siteman/content/posts" ] || fail "siteman_sync changed the directory to $cwd_after"
 pass "siteman_sync does not change the caller's directory"
 
 # --- a failed sync is an error, even when the caller turned off set -e ----
 remote="$scratch/remote"
 new_site "$remote"
 sed -i 's|^theme = .*|theme = ["github.com/example/no-such-theme", "siteman-default"]|' "$remote/.siteman/hugo.toml"
+printf 'module example.com/application\n\ngo 1.26.0\n' >"$remote/go.mod"
+printf 'application dependency pin\n' >"$remote/go.sum"
+cp "$remote/go.mod" "$scratch/application.mod"
+cp "$remote/go.sum" "$scratch/application.sum"
 rc=0
 (
   cd "$remote"
@@ -65,17 +69,21 @@ rc=0
 ) >"$log" 2>&1 || rc=$?
 [ "$rc" -ne 0 ] || fail "siteman_sync hid a module failure"
 pass "siteman_sync returns non-zero when module resolution fails"
+[ -f "$remote/.siteman/go.mod" ] || fail "sync did not create the hidden module pin"
+cmp -s "$remote/go.mod" "$scratch/application.mod" || fail "sync changed the application module"
+cmp -s "$remote/go.sum" "$scratch/application.sum" || fail "sync changed the application dependency pin"
+pass "theme sync keeps its module pins separate from the application"
 
 # --- a stale _vendor/ snapshot triggers a warning, not a network fetch ----
-rm -f "$remote/go.mod" "$remote/go.sum"
-mkdir -p "$remote/_vendor"
-printf '# github.com/example/other-theme v1.0.0\n' >"$remote/_vendor/modules.txt"
+rm -f "$remote/.siteman/go.mod" "$remote/.siteman/go.sum"
+mkdir -p "$remote/.siteman/_vendor"
+printf '# github.com/example/other-theme v1.0.0\n' >"$remote/.siteman/_vendor/modules.txt"
 run_logged "$log" "$remote" sync
 expect_rc 0 "$log" "sync with a vendored snapshot"
 expect_log "$log" "github.com/example/no-such-theme" "stale _vendor warning"
-expect_log "$log" "hugo mod vendor" "stale _vendor warning"
-[ ! -e "$remote/go.mod" ] || fail "sync fetched modules although _vendor/ exists"
-printf '# github.com/example/no-such-theme v1.0.0\n' >"$remote/_vendor/modules.txt"
+expect_log "$log" "siteman-hugo mod vendor" "stale _vendor warning"
+[ ! -e "$remote/.siteman/go.mod" ] || fail "sync fetched modules although _vendor/ exists"
+printf '# github.com/example/no-such-theme v1.0.0\n' >"$remote/.siteman/_vendor/modules.txt"
 run_logged "$log" "$remote" sync
 expect_rc 0 "$log" "sync with a current snapshot"
 if grep -q 'warning' "$log"; then

@@ -29,7 +29,7 @@ On each push to `main`, and on manual dispatch, the workflow:
 2. Installs Nix and devenv.
 3. Runs `actions/configure-pages` to get the correct base URL.
 4. Runs `siteman-build --baseURL` with that URL.
-5. Uploads `public/` as the Pages artifact, hidden files included.
+5. Uploads `.siteman/public/` as the Pages artifact, hidden files included.
 6. Deploys the artifact with `actions/deploy-pages`.
 
 The base URL comes from GitHub. A project page at `/siteman/` and a custom domain

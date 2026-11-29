@@ -5,8 +5,9 @@
 An opinionated static site generator delivered as a **devenv module**. Import it
 into any [devenv.sh](https://devenv.sh) repo and you get a pinned Hugo
 (extended), a set of `siteman-*` scripts, and a hidden `.siteman/` directory that
-holds all the Hugo machinery — so your repo stays clean and is configured
-entirely through files.
+holds the site content, assets, configuration, dependencies, and build output.
+Only devenv integration, ignore rules, and deployment workflows stay outside
+`.siteman/`.
 
 > Files are the source of truth. Scripts are the only thing that is imperative.
 
@@ -58,10 +59,10 @@ Then:
 
 ```bash
 devenv shell        # pinned Hugo + siteman-* on PATH
-siteman-init        # scaffold .siteman/, content/, .gitignore
+siteman-init        # scaffold .siteman/, .siteman/content/, .gitignore
 siteman-serve       # live-reload dev server
-# ...edit content/ and .siteman/hugo.toml...
-siteman-build       # produce ./public
+# ...edit .siteman/content/ and .siteman/hugo.toml...
+siteman-build       # produce ./.siteman/public
 siteman-check       # lint markdown + check for broken links
 ```
 
@@ -72,9 +73,9 @@ siteman-check       # lint markdown + check for broken links
 | `siteman-init`  | Scaffold a new site (config, theme, content, `.gitignore`). `--force` refreshes `hugo.toml`. `--deploy=github-pages` writes the deploy workflow. |
 | `siteman-new`   | New content from an archetype: `siteman-new posts/my-title`. |
 | `siteman-serve` | Live-reload dev server.                                      |
-| `siteman-build` | Production build into `public/`.                             |
+| `siteman-build` | Production build into `.siteman/public/`.                             |
 | `siteman-sync`  | Fetch theme modules declared in config (auto-run by serve/build). |
-| `siteman-clean` | Remove `public/`, `.siteman/resources/`, `.siteman/.cache/`, `.siteman/ext/`, and `.hugo_build.lock`. |
+| `siteman-clean` | Remove `.siteman/public/`, `.siteman/resources/`, `.siteman/.cache/`, `.siteman/ext/`, and `.siteman/.hugo_build.lock`. |
 | `siteman-check` | Build, lint content, check links, and validate deploy config. |
 | `siteman-hugo`  | Run Hugo the siteman way. All arguments pass through to `hugo`. |
 | `siteman-root`  | Print the site root. |
@@ -166,28 +167,27 @@ Notes on themes:
 - Themes are fetched as Hugo modules via the Go proxy (`GOPROXY=…,direct`), so
   even themes without semver tags resolve as pseudo-versions. Network access is
   required the first time a theme is fetched. A themeless site
-  (`theme = ["siteman-default"]`) uses no modules and creates no `go.mod`.
-- **Vendoring for offline, reproducible builds.** Run `hugo mod vendor` (Hugo is
-  invoked from the site root) to snapshot every declared theme into `_vendor/`.
-  Commit `_vendor/` alongside `go.mod`/`go.sum` and siteman builds straight from
-  it — `siteman-sync` detects `_vendor/` and skips the network entirely, so
+  (`theme = ["siteman-default"]`) uses no modules and creates no `.siteman/go.mod`.
+- **Vendoring for offline, reproducible builds.** Run `siteman-hugo mod vendor` to
+  snapshot every declared theme into `.siteman/_vendor/`. Commit that directory
+  with `.siteman/go.mod` and `.siteman/go.sum`. Siteman builds from the snapshot — `siteman-sync` detects `.siteman/_vendor/` and skips the network entirely, so
   serve/build stay offline and deterministic. Refresh deliberately by re-running
-  `hugo mod vendor` (just like bumping a lockfile).
-- `examples/themed/test-themes.sh` builds the same site against several themes
+  `siteman-hugo mod vendor` (just like bumping a lockfile).
+- `examples/themed/.siteman/test-themes.sh` builds the same site against several themes
   (PaperMod, hugo-coder, Syna, terminal) and asserts both that each builds with
   `siteman-default` coexisting and that a `.siteman/layouts/` override beats the
-  active theme. The example ships a committed `_vendor/`, so it runs **offline by
-  default**; delete `_vendor/` to exercise the live-fetch path instead:
+  active theme. The example ships a committed `.siteman/_vendor/`, so it runs **offline by
+  default**; delete `.siteman/_vendor/` to exercise the live-fetch path instead:
 
   ```bash
-  cd examples/themed && devenv shell -- bash test-themes.sh
+  cd examples/themed && devenv shell -- bash .siteman/test-themes.sh
   ```
 - Syna's pinned upstream revision predates current Hugo APIs. The live demo and
   theme matrix use project-level compatibility overrides for its removed
   `getJSON` and Sass APIs, a removed analytics partial, and taxonomy pages
   without section files. The demo keeps its overrides in
-  `examples/demo/syna-compat/`. The matrix keeps its fixtures in
-  `examples/themed/syna-compat/` and adapts three pinned Syna templates at
+  `examples/demo/.siteman/syna-compat/`. The matrix keeps its fixtures in
+  `examples/themed/.siteman/syna-compat/` and adapts three pinned Syna templates at
   runtime. Siteman does not install these overrides in other consumer projects.
 
 ## Extensions
@@ -207,12 +207,12 @@ theme components, and `.gitignore` lines. It does not own the site config.
 {
   siteman.extensions.docs = {
     hooks.pre-build = ''
-      my-stager --out content/generated
+      my-stager --out .siteman/content/generated
     '';
     hooks.check = pkgs.my-privacy-check;      # a package: siteman runs its main program
-    themes.docs-theme = ./theme;              # theme name = path
+    themes.docs-theme = ./.siteman/docs-theme;              # theme name = path
     hugoConfig.params.docs_mode = true;       # an attribute set, or TOML text
-    gitignore = [ "/content/generated/" ];
+    gitignore = [ "/.siteman/content/generated/" ];
   };
 }
 ```
@@ -282,7 +282,7 @@ state must be rebuildable.
 extension-name order. `.siteman/hugo.toml` comes last:
 
 ```
---config /nix/store/...-alpha.toml,/nix/store/...-beta.toml,.siteman/hugo.toml
+--config /nix/store/...-alpha.toml,/nix/store/...-beta.toml,/path/to/repo/.siteman/hugo.toml
 ```
 
 Hugo merges a comma list in order, and a later file wins. Maps merge key by
@@ -337,11 +337,16 @@ The extension contract needs Hugo extended 0.158 or newer. See
 
 ```
 my-site/
-├── devenv.yaml         # imports siteman
-├── content/            # your posts (visible)
-├── static/  assets/    # created empty by siteman-init (visible)
-├── public/             # build output (gitignored)
-└── .siteman/             # all Hugo machinery (hidden)
+├── devenv.yaml           # imports siteman
+└── .siteman/             # the whole site (hidden)
+    ├── content/          # authored Markdown
+    ├── static/           # files copied to the output
+    ├── assets/           # Hugo assets
+    ├── public/           # build output (gitignored)
+    ├── config/           # optional Hugo configuration directory
+    ├── go.mod            # remote theme modules, when used
+    ├── go.sum            # remote theme checksums, when used
+    ├── _vendor/          # optional committed theme snapshot
     ├── hugo.toml          # the config you edit
     ├── layouts/           # your project overrides (empty by default)
     ├── themes/
@@ -353,6 +358,15 @@ my-site/
     ├── markdownlint.yaml  # siteman-check: markdown-lint config
     └── vale.ini           # siteman-check: prose-lint config
 ```
+
+Track `.siteman/` source files, configuration, and dependency pins. Ignore only
+build output, caches, and extension state. All relative Hugo paths resolve from
+`.siteman/`. For example, `publishDir = "out/site"` writes to
+`.siteman/out/site/`. Extension hooks still run from the repository root.
+
+The hidden layout is the only supported layout. Existing sites must move their
+content, assets, static files, config directory, module pins, and vendored themes
+under `.siteman/`. Set Hugo directory paths relative to `.siteman/`.
 
 ## Checking the site
 
@@ -366,14 +380,14 @@ It runs three content checks and, when a deploy workflow exists, validates that
 workflow too. It runs every check, reports all problems, and then exits non-zero
 if any check failed:
 
-- **Markdown lint** of `content/` via
+- **Markdown lint** of `.siteman/content/` via
   [`markdownlint-cli2`](https://github.com/DavidAnson/markdownlint-cli2)
   (config: `.siteman/markdownlint.yaml`).
-- **Prose lint** of `content/` via [`vale`](https://vale.sh)
+- **Prose lint** of `.siteman/content/` via [`vale`](https://vale.sh)
   (config: `.siteman/vale.ini`). Uses vale's built-in style, so it runs fully
   offline — no `vale sync`. Add packages (proselint, write-good, …) and styles
   under `.siteman/styles/` to enable richer rules.
-- **Broken links** in the rendered `public/` via
+- **Broken links** in the rendered `.siteman/public/` via
   [`htmltest`](https://github.com/wjdp/htmltest) (config: `.siteman/htmltest.yml`).
   Internal links only by default; set `CheckExternal: true` to also validate
   external URLs.
@@ -399,7 +413,7 @@ domains. Track `devenv.lock` so the runner uses the pinned toolchain.
 
 Do not add `CNAME` or `.nojekyll` files. Set a custom domain in GitHub Pages and
 configure DNS with your provider. The workflow uploads hidden files, including
-`static/.well-known/`.
+`.siteman/static/.well-known/`.
 
 The workflow has a `siteman-managed` marker on its first line. Keep the marker
 to let `siteman-init` detect updates. If the workflow has drifted, init keeps
@@ -419,12 +433,12 @@ fmt                  # shfmt the scripts (fmt-check to verify without writing)
 # Full local CI — the gate to run before pushing:
 ci                   # the offline suite (see below)
 devenv test          # same suite via devenv's test hook (the gate)
-ci-themed            # theme-matrix integration (offline from vendored _vendor/)
+ci-themed            # theme-matrix integration (offline from vendored .siteman/_vendor/)
 
 # End-to-end test against the example consumer:
 cd examples/demo
-devenv shell -- siteman-init
-devenv shell -- siteman-build      # expect ./public/index.html
+devenv shell -- siteman-init --force
+devenv shell -- siteman-build      # expect ./.siteman/public/index.html
 ```
 
 `ci` runs the working-tree module straight against `examples/demo`. It uses no
@@ -437,7 +451,7 @@ order:
 4. `tests/test-deploy.sh`.
 5. `actionlint` over `.github/workflows/*.yml`.
 6. The command tests: `test-check.sh`, `test-init-new.sh`, `test-publishdir.sh`,
-   `test-deploy-checks.sh`, `test-cli.sh`, and `test-extensions.sh`.
+   `test-deploy-checks.sh`, `test-cli.sh`, `test-extensions.sh`, and `test-layout.sh`.
 
 ### Test scripts
 
@@ -454,6 +468,7 @@ directory and set `GOPROXY=off`. The scripts `test-check.sh`, `test-init-new.sh`
 | `test-publishdir.sh`    | A custom `publishDir` in build, check, and clean.               |
 | `test-deploy-checks.sh` | Each broken deploy-workflow rule fails `siteman-check`.         |
 | `test-cli.sh`           | `--help`, unknown flags, and the side effects of `siteman_sync`. |
+| `test-layout.sh`        | Hidden source directories, application isolation, assets, and preview updates. |
 | `test-extensions.sh`    | The extension contract: hooks, config layering, theme slots, state, helper commands, and the Hugo version check. |
 
 `tests/smoke-consumer.sh` is not part of `ci`. It imports `module/` into a
@@ -477,19 +492,19 @@ devenv shell -- bash tests/smoke-consumer.sh
 - A deploy-only init leaves the site config unchanged.
 - The workflow artifact path matches `publishDir`.
 - A Pages project subpath appears in the built sitemap.
-- Hidden static files reach `public/`.
+- Hidden static files reach `.siteman/public/`.
 - `siteman-check` accepts a valid workflow and rejects a mismatched `publishDir`.
 
-`ci-themed` runs `examples/themed/test-themes.sh` in a nested devenv shell. It
+`ci-themed` runs `examples/themed/.siteman/test-themes.sh` in a nested devenv shell. It
 builds against PaperMod, hugo-coder, Syna, and terminal. It uses the committed
-`_vendor/` snapshot by default (see "Notes on themes" above). `ci` leaves it out
+`.siteman/_vendor/` snapshot by default (see "Notes on themes" above). `ci` leaves it out
 because it nests a second devenv.
 
 GitHub Actions runs the same gates: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 runs `devenv test` (the offline `ci`) on every push to `main` and every PR — the
 required check — while [`.github/workflows/themed.yml`](.github/workflows/themed.yml)
 runs the theme matrix on a weekly schedule and manual dispatch. That scheduled
-job **drops `_vendor/` and fetches the themes live**, so it still catches the day
+job **drops `.siteman/_vendor/` and fetches the themes live**, so it still catches the day
 an upstream theme changes and breaks siteman, without ever blocking a merge.
 
 > **Editing the module locally?** `examples/demo` imports `../../module`, which

@@ -9,24 +9,24 @@ log="$scratch/out.log"
 site="$scratch/site"
 new_site "$site"
 
-# Default behavior first: everything uses ./public.
+# The default output stays inside .siteman/.
 run_logged "$log" "$site" build
 expect_rc 0 "$log" "default build"
-expect_log "$log" "built into ./public" "default build"
-[ -f "$site/public/index.html" ] || fail "default build did not write public/index.html"
+expect_log "$log" "built into ./.siteman/public" "default build"
+[ -f "$site/.siteman/public/index.html" ] || fail "default build did not write public/index.html"
 run_logged "$log" "$site" clean
 expect_rc 0 "$log" "default clean"
-[ ! -e "$site/public" ] || fail "default clean left public/"
-pass "the default publishDir is unchanged"
+[ ! -e "$site/.siteman/public" ] || fail "default clean left public/"
+pass "the default publishDir stays inside .siteman/"
 
 # Switch to a nested custom directory.
 sed -i 's|^publishDir.*|publishDir = "out/site"|' "$site/.siteman/hugo.toml"
 
 run_logged "$log" "$site" build
 expect_rc 0 "$log" "custom build"
-expect_log "$log" "built into ./out/site" "custom build"
-[ -f "$site/out/site/index.html" ] || fail "build did not write out/site/index.html"
-[ ! -e "$site/public" ] || fail "build still wrote public/"
+expect_log "$log" "built into ./.siteman/out/site" "custom build"
+[ -f "$site/.siteman/out/site/index.html" ] || fail "build did not write out/site/index.html"
+[ ! -e "$site/.siteman/public" ] || fail "build still wrote public/"
 pass "build writes to the custom publishDir and reports it"
 
 # check must test out/site, not public/: plant a broken link only there.
@@ -39,8 +39,8 @@ A [broken link](/missing/) here.'
 run_logged "$log" "$site" check
 expect_rc 1 "$log" "custom check with a broken link"
 expect_log "$log" "target does not exist" "custom check with a broken link"
-[ ! -e "$site/public" ] || fail "check created public/"
-rm "$site/content/posts/bad.md"
+[ ! -e "$site/.siteman/public" ] || fail "check created public/"
+rm "$site/.siteman/content/posts/bad.md"
 pass "check tests the custom publishDir and finds broken links in it"
 
 # An absolute publishDir inside the site works too.
@@ -54,15 +54,15 @@ sed -i 's|^publishDir.*|publishDir = "out/site"|' "$site/.siteman/hugo.toml"
 
 # clean removes the custom directory and leaves content and config alone.
 run_logged "$log" "$site" build
-mkdir -p "$site/public" "$site/out/keep"
-printf 'x\n' >"$site/public/stale.txt"
-printf 'x\n' >"$site/out/keep/file.txt"
+mkdir -p "$site/.siteman/public" "$site/.siteman/out/keep"
+printf 'x\n' >"$site/.siteman/public/stale.txt"
+printf 'x\n' >"$site/.siteman/out/keep/file.txt"
 run_logged "$log" "$site" clean
 expect_rc 0 "$log" "custom clean"
-[ ! -e "$site/out/site" ] || fail "clean left the custom publishDir"
-[ -f "$site/out/keep/file.txt" ] || fail "clean removed a sibling of the publishDir"
-[ -f "$site/public/stale.txt" ] || fail "clean removed public/ although publishDir points elsewhere"
-[ -f "$site/content/posts/hello-world.md" ] || fail "clean removed content"
+[ ! -e "$site/.siteman/out/site" ] || fail "clean left the custom publishDir"
+[ -f "$site/.siteman/out/keep/file.txt" ] || fail "clean removed a sibling of the publishDir"
+[ -f "$site/.siteman/public/stale.txt" ] || fail "clean removed public/ although publishDir points elsewhere"
+[ -f "$site/.siteman/content/posts/hello-world.md" ] || fail "clean removed content"
 [ -f "$site/.siteman/hugo.toml" ] || fail "clean removed config"
 pass "clean removes only the custom publishDir"
 
@@ -77,11 +77,17 @@ expect_log "$log" "not inside the site root" "clean with an outside publishDir"
 [ -f "$outside/file.txt" ] || fail "clean removed a directory outside the site root"
 pass "clean refuses to remove a publishDir outside the site root"
 
-# clean must not remove the site root itself.
+# Clean must keep the hidden source directory and the repository root.
 sed -i 's|^publishDir.*|publishDir = "."|' "$site/.siteman/hugo.toml"
 run_logged "$log" "$site" clean
-expect_log "$log" "not inside the site root" "clean with publishDir ."
-[ -f "$site/content/posts/hello-world.md" ] || fail "clean removed the site root"
-pass "clean never removes the site root"
+expect_log "$log" "site source directory" "clean with publishDir ."
+[ -f "$site/.siteman/content/posts/hello-world.md" ] || fail "clean removed the site root"
+pass "clean never removes the hidden source directory"
+sed -i 's|^publishDir.*|publishDir = ".."|' "$site/.siteman/hugo.toml"
+run_logged "$log" "$site" clean
+expect_rc 0 "$log" "clean with publishDir .."
+expect_log "$log" "not inside the site root" "clean with publishDir .."
+[ -f "$site/.siteman/content/posts/hello-world.md" ] || fail "clean removed the repository root"
+pass "clean never removes the repository root"
 
 echo "ALL PUBLISHDIR CASES PASSED"

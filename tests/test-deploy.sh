@@ -111,24 +111,24 @@ artifact_path="$(awk '
   }
 ' "$template")"
 publish_dir="$(sed -nE 's/^[[:space:]]*publishDir[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$SITEMAN_ROOT/templates/hugo.toml" | head -n 1)"
-[ "$(normalize_path "$artifact_path")" = "$(normalize_path "$publish_dir")" ] || fail "artifact path does not match the shipped publishDir"
+[ "$(normalize_path "$artifact_path")" = "$(normalize_path ".siteman/$publish_dir")" ] || fail "artifact path does not match the shipped publishDir"
 pass "artifact path matches the shipped publishDir"
 
 build_site="$scratch/build"
 mkdir -p "$build_site"
 init_at "$build_site" >/dev/null
 build_at "$build_site" --baseURL https://example.github.io/demo/ >/dev/null
-[ -s "$build_site/public/sitemap.xml" ] || fail "build did not write sitemap.xml"
-grep -Fq 'https://example.github.io/demo/' "$build_site/public/sitemap.xml" || fail "sitemap does not use the Pages subpath baseURL"
-if grep -Fq 'example.com' "$build_site/public/sitemap.xml"; then
+[ -s "$build_site/.siteman/public/sitemap.xml" ] || fail "build did not write sitemap.xml"
+grep -Fq 'https://example.github.io/demo/' "$build_site/.siteman/public/sitemap.xml" || fail "sitemap does not use the Pages subpath baseURL"
+if grep -Fq 'example.com' "$build_site/.siteman/public/sitemap.xml"; then
   fail "sitemap still contains the default example.com baseURL"
 fi
 pass "Pages project subpath appears in the built sitemap"
 
-mkdir -p "$build_site/static/.well-known"
-printf 'probe\n' >"$build_site/static/.well-known/probe.txt"
+mkdir -p "$build_site/.siteman/static/.well-known"
+printf 'probe\n' >"$build_site/.siteman/static/.well-known/probe.txt"
 build_at "$build_site" --baseURL https://example.github.io/demo/ >/dev/null
-[ -f "$build_site/public/.well-known/probe.txt" ] || fail "Hugo did not copy static/.well-known"
+[ -f "$build_site/.siteman/public/.well-known/probe.txt" ] || fail "Hugo did not copy static/.well-known"
 grep -Eq '^[[:space:]]*include-hidden-files:[[:space:]]*true[[:space:]]*$' "$template" || fail "workflow does not upload hidden files"
 pass "hidden static files reach public and the workflow uploads them"
 

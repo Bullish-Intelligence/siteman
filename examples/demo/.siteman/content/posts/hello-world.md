@@ -18,7 +18,7 @@ siteman moves it into a devenv module. You import the module and get:
 - the `siteman-*` commands;
 - a hidden `.siteman/` folder for the Hugo setup.
 
-Your repository keeps what you write: `content/`, `static/`, and `assets/`.
+Keep the whole site in `.siteman/`. Track its source files and configuration.
 
 Files are the source of truth. Only the scripts do things. Read the
 [quickstart](../../docs/quickstart/) to try it.

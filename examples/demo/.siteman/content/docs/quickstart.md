@@ -31,7 +31,7 @@ devenv shell
 siteman-init
 ```
 
-`siteman-init` creates `.siteman/`, a `content/posts/` folder with one example
+`siteman-init` creates `.siteman/`, a `.siteman/content/posts/` folder with one example
 post, and `.gitignore` entries for build output.
 
 ## Write and preview
@@ -53,7 +53,7 @@ siteman-build
 siteman-check
 ```
 
-`siteman-build` writes the site to `public/`. `siteman-check` lints the content,
+`siteman-build` writes the site to `.siteman/public/`. `siteman-check` lints the content,
 builds the site, and checks the links.
 
 ## What the repo looks like
@@ -61,11 +61,12 @@ builds the site, and checks the links.
 ```text
 my-site/
 ├── devenv.yaml
-├── content/
-├── static/
-├── assets/
-├── public/        (build output, ignored by Git)
-└── .siteman/      (Hugo setup)
+└── .siteman/
+    ├── hugo.toml
+    ├── content/
+    ├── static/
+    ├── assets/
+    └── public/        (build output, ignored by Git)
 ```
 
 Next, read the [command reference](../commands/).

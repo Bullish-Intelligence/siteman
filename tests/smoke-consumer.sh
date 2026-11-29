@@ -58,10 +58,10 @@ run bash -c '
   siteman-init
   siteman-new posts/smoke
   siteman-build
-  test -s public/index.html
+  test -s .siteman/public/index.html
   siteman-check
   siteman-clean
-  test ! -e public
+  test ! -e .siteman/public
   test ! -e .siteman/ext
 ' || fail "the consumer wrappers failed"
 pass "init, new, build, check, and clean work through the module wrappers"
@@ -71,10 +71,10 @@ run bash -c '
   grep -qxF "/smoke-output/" .gitignore
   grep -qF "\"smoke-theme\", \"siteman-default\"" .siteman/hugo.toml
   siteman-build
-  grep -q "name=smoke-ext content=\"from-extension\"" public/index.html
+  grep -q "name=smoke-ext content=\"from-extension\"" .siteman/public/index.html
   test -f .siteman/ext/smoke/pre-build.marker
   test "$(siteman-root)" = "$PWD"
-  test "$(siteman-publish-dir)" = "$PWD/public"
+  test "$(siteman-publish-dir)" = "$PWD/.siteman/public"
 ' || fail "the consumer extension failed"
 pass "an extension declared in devenv.nix renders and takes effect"
 

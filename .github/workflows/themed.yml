@@ -43,7 +43,7 @@ jobs:
       # catch the day an upstream theme changes and breaks siteman. The deletion
       # is ephemeral (never committed back).
       - name: Drop the vendored snapshot (force live theme resolution)
-        run: rm -rf examples/themed/_vendor
+        run: rm -rf examples/themed/.siteman/_vendor
 
       # Builds the demo against each theme, asserting siteman-default coexists
       # and a .siteman/layouts/ override wins. Needs network.

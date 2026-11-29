@@ -3,7 +3,7 @@ headless: true
 fragment: hero
 weight: 10
 title: Build your site from plain files.
-subtitle: Write Markdown. Build with Hugo. Keep the setup out of your repository.
+subtitle: Write Markdown. Build with Hugo. Keep the site inside .siteman/.
 background: dark
 minHeight: 360px
 buttons:

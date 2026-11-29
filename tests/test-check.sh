@@ -39,7 +39,7 @@ run_logged "$log" "$site" check
 expect_rc 1 "$log" "markdownlint error"
 expect_log "$log" "MD001" "markdownlint error"
 pass "a markdownlint error exits 1"
-rm "$site/content/posts/bad-markdown.md"
+rm "$site/.siteman/content/posts/bad-markdown.md"
 
 # Vale.Repetition is an error-level rule in the built-in Vale style.
 write_post "$site" bad-prose '## Prose
@@ -49,7 +49,7 @@ run_logged "$log" "$site" check
 expect_rc 1 "$log" "vale error"
 expect_log "$log" "Repetition" "vale error"
 pass "a vale error exits 1"
-rm "$site/content/posts/bad-prose.md"
+rm "$site/.siteman/content/posts/bad-prose.md"
 
 # Every check runs even when an earlier one fails: lint error plus broken link.
 write_post "$site" both '## Both
@@ -62,17 +62,17 @@ expect_rc 1 "$log" "lint plus link failure"
 expect_log "$log" "MD001" "lint plus link failure"
 expect_log "$log" "target does not exist" "lint plus link failure"
 pass "one run reports both lint and link problems"
-rm "$site/content/posts/both.md"
+rm "$site/.siteman/content/posts/both.md"
 
 # A site without content/ skips lint and still builds and checks links.
-rm -rf "$site/content"
+rm -rf "$site/.siteman/content"
 run_logged "$log" "$site" check
 expect_rc 0 "$log" "site without content/"
-expect_log "$log" "no content/ directory" "site without content/"
+expect_log "$log" "no .siteman/content/ directory" "site without content/"
 pass "a site without content/ skips lint and passes"
 
 # A failed build exits 1 before the link check.
-mkdir -p "$site/content"
+mkdir -p "$site/.siteman/content"
 printf 'this = is not [valid toml\n' >"$site/.siteman/hugo.toml"
 run_logged "$log" "$site" check
 expect_rc 1 "$log" "broken hugo.toml"

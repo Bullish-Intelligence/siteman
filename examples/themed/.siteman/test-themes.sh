@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Validate that siteman builds the same site against multiple Hugo themes,
-# selected declaratively via .siteman/hugo.toml. Run inside the devenv shell:
+# selected declaratively via hugo.toml. Run inside the devenv shell:
 #
-#   cd examples/themed && devenv shell -- bash test-themes.sh
+#   cd examples/themed && devenv shell -- bash .siteman/test-themes.sh
 #
 # Two modes, auto-detected by the presence of a committed `_vendor/` snapshot:
 #   - VENDORED (default here): themes are committed under `_vendor/`, so the
@@ -14,7 +14,7 @@
 # Unlike phase 1, this no longer clears the default layouts: siteman's shipped
 # `siteman-default` theme coexists with the user's theme (the array
 # `theme = ["<theme>", "siteman-default"]` lets the theme win while
-# siteman-default fills any template it omits), and a file in .siteman/layouts/
+# siteman-default fills any template it omits), and a file in layouts/
 # still overrides whatever theme is active. Both properties are asserted below.
 set -uo pipefail
 
@@ -28,6 +28,8 @@ THEMES=(
 OVERRIDE_MARKER="SITEMAN-PROJECT-OVERRIDE-WINS"
 
 here="$(cd "$(dirname "$0")" && pwd)"
+cd "$here/.." || exit 1
+siteman-init --force >/dev/null
 cd "$here" || exit 1
 
 # Vendored mode: a committed `_vendor/` snapshot makes the build offline, and
@@ -64,8 +66,8 @@ trap restore_network_pins EXIT
 
 # Go's module cache is written read-only; make it removable before cleanup.
 nuke() {
-  chmod -R u+w .siteman/.cache 2>/dev/null || true
-  rm -rf .siteman/.cache public
+  chmod -R u+w .cache 2>/dev/null || true
+  rm -rf .cache public
   [ "$VENDORED" -eq 1 ] || rm -rf go.mod go.sum
 }
 
@@ -74,7 +76,7 @@ apply_syna_compat() {
   if [ -d _vendor/github.com/okkur/syna ]; then
     syna_theme="_vendor/github.com/okkur/syna"
   else
-    syna_theme="$(find .siteman/.cache/modules/filecache/modules/pkg/mod/github.com/okkur \
+    syna_theme="$(find .cache/modules/filecache/modules/pkg/mod/github.com/okkur \
       -maxdepth 1 -type d -name 'syna@*' -print -quit 2>/dev/null)"
   fi
   if [ -z "$syna_theme" ]; then
@@ -103,25 +105,24 @@ apply_syna_compat() {
     return 1
   fi
 
-  mkdir -p .siteman/layouts/partials/helpers .siteman/layouts/_default
+  mkdir -p layouts/partials/helpers layouts/_default
   sed -e 's/resources\.ToCSS/css.Sass/g' \
     -e 's/"includePaths" (slice "node_modules" "styles")/"includePaths" (slice "node_modules" "styles" "syna-compat\/assets")/' \
     "$syna_theme/layouts/partials/head.html" \
-    >.siteman/layouts/partials/head.html
+    >layouts/partials/head.html
   sed 's/{{- if .CurrentSection -}}/{{- if and .CurrentSection .CurrentSection.File -}}/' \
     "$syna_theme/layouts/_default/list.html" \
-    >.siteman/layouts/_default/list.html
+    >layouts/_default/list.html
   sed 's/CurrentSection\.File\.Dir/File.Dir/' \
     "$syna_theme/layouts/partials/helpers/fragments.html" \
-    >.siteman/layouts/partials/helpers/fragments.html
+    >layouts/partials/helpers/fragments.html
   echo "  using compatibility overrides for Syna's Hugo APIs, Sass dependency, and taxonomy pages"
 }
 
 # Fresh scaffold. siteman-default supplies the base layouts and the user's theme
-# overrides it, so there is nothing to clear — .siteman/layouts/ is for project
+# overrides it, so there is nothing to clear — layouts/ is for project
 # overrides only.
-siteman-init --force >/dev/null
-base_config="$(cat .siteman/hugo.toml)"
+base_config="$(cat hugo.toml)"
 
 # Project-level override: a self-contained home page carrying a unique marker.
 # It must win over whatever theme is active (project layoutDir is the highest
@@ -129,28 +130,28 @@ base_config="$(cat .siteman/hugo.toml)"
 # that theme renders its home via home.html, index.html, or the generic
 # list.html. This is the override dir (project layer), not the theme defaults —
 # clearing stale entries here is hygiene, not the old layout-clearing hack.
-rm -rf .siteman/layouts
-mkdir -p .siteman/layouts
+rm -rf layouts
+mkdir -p layouts
 override="<!DOCTYPE html><html><body>${OVERRIDE_MARKER} {{ .Site.Title }}</body></html>"
-printf '%s\n' "$override" >.siteman/layouts/index.html
-printf '%s\n' "$override" >.siteman/layouts/home.html
+printf '%s\n' "$override" >layouts/index.html
+printf '%s\n' "$override" >layouts/home.html
 
 fail=0
 for theme in "${THEMES[@]}"; do
   echo "===== theme: $theme ====="
   nuke
-  rm -f .siteman/layouts/partials/fragments/repositories_github.html
-  rm -f .siteman/layouts/partials/head.html .siteman/layouts/_default/list.html
+  rm -f layouts/partials/fragments/repositories_github.html
+  rm -f layouts/partials/head.html layouts/_default/list.html
   if [ "$theme" = "github.com/okkur/syna" ]; then
     # Syna has several removed Hugo APIs; use the example's project-level
     # compatibility partials while testing it against the current Hugo release.
-    cp -R syna-compat/layouts/. .siteman/layouts/
+    cp -R syna-compat/layouts/. layouts/
   fi
   # User's theme first (wins where it provides a template), siteman-default last
   # (fills any gap). A single config-line edit selects the theme.
   printf '%s\n' "$base_config" |
     sed -E "s#^theme = .*#theme = [\"$theme\", \"siteman-default\"]#" \
-      >.siteman/hugo.toml
+      >hugo.toml
 
   if ! siteman-sync; then
     echo "  FAIL — sync error"
@@ -169,7 +170,7 @@ for theme in "${THEMES[@]}"; do
       continue
     fi
     if grep -q "$OVERRIDE_MARKER" public/index.html; then
-      echo "  PASS — built $pages html pages; .siteman/layouts/ override beat the theme"
+      echo "  PASS — built $pages html pages; layouts/ override beat the theme"
     else
       echo "  FAIL — project override did not beat the active theme"
       fail=1
@@ -181,8 +182,8 @@ for theme in "${THEMES[@]}"; do
 done
 
 # Leave a clean base config and remove the override fixtures.
-printf '%s\n' "$base_config" >.siteman/hugo.toml
-rm -rf .siteman/layouts
+printf '%s\n' "$base_config" >hugo.toml
+rm -rf layouts
 nuke >/dev/null 2>&1 || true
 
 [ "$fail" -eq 0 ] && echo "ALL THEMES OK" || echo "SOME THEMES FAILED"

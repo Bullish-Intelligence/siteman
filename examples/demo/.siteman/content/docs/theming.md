@@ -49,18 +49,18 @@ To change one template, copy it into `.siteman/layouts/` and edit the copy.
 
 ## The live demo theme
 
-This demo uses Syna, pinned in `go.mod`. Syna predates current Hugo APIs, so
-`syna-compat/layouts/` provides the compatibility overrides for this site.
+This demo uses Syna, pinned in `.siteman/go.mod`. Syna predates current Hugo APIs, so
+`.siteman/syna-compat/layouts/` provides the compatibility overrides for this site.
 New sites still start with `siteman-default`.
 
 Syna builds pages from fragments. Add `fragment: content` to a single page's
 front matter. For the home page and each section, put a headless `index.md` and
 its fragments in that section's `_index/` directory. The demo shows this in
-`content/_index/`, `content/docs/_index/`, and `content/posts/_index/`.
+`.siteman/content/_index/`, `.siteman/content/docs/_index/`, and `.siteman/content/posts/_index/`.
 
 ## Work offline
 
-Run `hugo mod vendor` to copy the themes into `_vendor/`. Commit that folder.
+Run `siteman-hugo mod vendor` to copy the themes into `.siteman/_vendor/`. Commit that folder.
 siteman then builds without network access.
 
 ## Tested themes

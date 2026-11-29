@@ -61,11 +61,11 @@ jobs:
 
       # Generate siteman's hidden config and copied fallback theme.
       - name: Scaffold the site
-        run: devenv shell -- siteman-init
+        run: devenv shell -- siteman-init --force
 
       # Use the pinned theme snapshot from the offline theme matrix.
       - name: Use the vendored Syna snapshot
-        run: ln -s ../themed/_vendor _vendor
+        run: ln -s ../../themed/.siteman/_vendor .siteman/_vendor
 
       - name: Check the site
         run: devenv shell -- siteman-check
@@ -76,7 +76,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: ./examples/demo/public
+          path: ./examples/demo/.siteman/public
           include-hidden-files: true
 
       - name: Deploy to GitHub Pages

@@ -8,7 +8,7 @@ usage() {
   cat <<'USAGE'
 usage: siteman-hugo [HUGO_ARGS...]
 
-Run Hugo from the site root with the siteman config. The command adds the
+Run Hugo inside .siteman/ with the siteman config. The command adds the
 extension config files and .siteman/hugo.toml (the site config wins), and sets
 the Hugo cache directory. It passes all arguments to hugo, for example
 siteman-hugo config --format json. The command does not run hooks or sync themes.

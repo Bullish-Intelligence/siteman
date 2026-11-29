@@ -17,7 +17,7 @@
 public/
 resources/_gen/
 .hugo_build.lock
-.siteman/
+/.siteman/
 /tmp/.htmltest/
 
 # Local secrets and logs

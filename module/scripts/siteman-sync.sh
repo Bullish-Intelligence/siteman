@@ -9,7 +9,7 @@ usage() {
 usage: siteman-sync
 
 Fetch the remote theme modules named in .siteman/hugo.toml. Do nothing when
-the site uses only local themes or has a committed _vendor/ snapshot.
+the site uses only local themes or has a committed .siteman/_vendor/ snapshot.
 USAGE
 }
 

@@ -14,7 +14,7 @@ for the nearest parent folder that contains `.siteman/`.
 | `siteman-init`  | Create `.siteman/`, example content, and `.gitignore` entries. |
 | `siteman-new`   | Create a content file from an archetype.                       |
 | `siteman-serve` | Start the live-reload server.                                  |
-| `siteman-build` | Build the site into `public/`.                                 |
+| `siteman-build` | Build the site into `.siteman/public/`.                        |
 | `siteman-sync`  | Fetch the theme modules that the config lists.                 |
 | `siteman-clean` | Delete build output and caches.                                |
 | `siteman-check` | Lint the content, build the site, and check links.             |
@@ -39,7 +39,7 @@ when `.siteman/` already exists.
 siteman-new posts/my-title
 ```
 
-Creates `content/posts/my-title.md` from the default archetype. The command adds
+Creates `.siteman/content/posts/my-title.md` from the default archetype. The command adds
 the `.md` extension for you. The new page is a draft.
 
 ## siteman-serve
@@ -57,7 +57,7 @@ through to Hugo.
 siteman-build [hugo options]
 ```
 
-Syncs themes, then runs `hugo --gc --minify` into `public/`. Extra options pass
+Syncs themes, then runs `hugo --gc --minify` into `.siteman/public/`. Extra options pass
 through to Hugo. For example, `siteman-build --baseURL https://example.com/`
 sets the base URL for one build.
 
@@ -68,7 +68,7 @@ siteman-sync
 ```
 
 Fetches the theme modules that `.siteman/hugo.toml` lists. It does nothing for
-the built-in theme. It also does nothing when the site has a `_vendor/` folder.
+the built-in theme. It also does nothing when the site has a `.siteman/_vendor/` folder.
 `siteman-serve` and `siteman-build` run it for you.
 
 ## siteman-clean
@@ -77,7 +77,7 @@ the built-in theme. It also does nothing when the site has a `_vendor/` folder.
 siteman-clean
 ```
 
-Deletes `public/`, `.siteman/resources/`, and `.siteman/.cache/`. It keeps your
+Deletes `.siteman/public/`, `.siteman/resources/`, and `.siteman/.cache/`. It keeps your
 config and content.
 
 ## siteman-check
@@ -88,10 +88,10 @@ siteman-check
 
 Runs these checks, and reports every problem before it exits:
 
-1. `markdownlint-cli2` on `content/`.
-2. `vale` on `content/`.
-3. A full build into `public/`.
-4. `htmltest` on `public/`, for internal links.
+1. `markdownlint-cli2` on `.siteman/content/`.
+2. `vale` on `.siteman/content/`.
+3. A full build into `.siteman/public/`.
+4. `htmltest` on `.siteman/public/`, for internal links.
 5. The deploy workflow checks, when a siteman deploy workflow exists.
 
 The command exits with a non-zero status when any check fails.

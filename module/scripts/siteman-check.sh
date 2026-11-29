@@ -17,7 +17,7 @@ usage() {
   cat <<'USAGE'
 usage: siteman-check
 
-Build the site and validate it: markdown lint and prose lint on content/, then
+Build the site and validate it: markdown lint and prose lint on .siteman/content/, then
 a broken-link check on the rendered publish directory (publishDir in
 .siteman/hugo.toml), then the deploy workflow checks if the site has one.
 The pre-build hooks of the site extensions run before the build, the post-build
@@ -47,13 +47,13 @@ siteman_preflight || exit 1
 
 rc=0
 
-if [ -d content ]; then
+if [ -d .siteman/content ]; then
   echo "siteman: linting markdown…"
-  markdownlint-cli2 --config .siteman/markdownlint.yaml "content/**/*.md" || rc=1
+  markdownlint-cli2 --config .siteman/markdownlint.yaml ".siteman/content/**/*.md" || rc=1
   echo "siteman: linting prose…"
-  vale --config .siteman/vale.ini content || rc=1
+  vale --config .siteman/vale.ini .siteman/content || rc=1
 else
-  echo "siteman: no content/ directory — skipping markdown + prose lint"
+  echo "siteman: no .siteman/content/ directory — skipping markdown + prose lint"
 fi
 
 echo "siteman: building…"

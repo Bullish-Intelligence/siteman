@@ -89,9 +89,9 @@ mkdir -p \
   "$root/.siteman/archetypes" \
   "$root/.siteman/themes" \
   "$root/.siteman/styles" \
-  "$root/content/posts" \
-  "$root/static" \
-  "$root/assets"
+  "$root/.siteman/content/posts" \
+  "$root/.siteman/static" \
+  "$root/.siteman/assets"
 
 # Site config: refresh only on --force so author edits are never clobbered.
 # Extension themes join the theme list here, before siteman-default. This is the
@@ -127,14 +127,14 @@ siteman_copy_missing "$SITEMAN_ROOT/templates/archetypes" "$root/.siteman/archet
 siteman_ext_copy_themes "$root"
 
 # Example content only when the file is missing (never overwrite author content).
-if [ ! -f "$root/content/posts/hello-world.md" ]; then
+if [ ! -f "$root/.siteman/content/posts/hello-world.md" ]; then
   cp "$SITEMAN_ROOT/templates/content/posts/hello-world.md" \
-    "$root/content/posts/hello-world.md"
+    "$root/.siteman/content/posts/hello-world.md"
 fi
 
 # Files copied from the Nix store inherit its read-only permissions; make the
 # scaffolded files writable so they can be edited and overridden.
-chmod -R u+w "$root/.siteman" "$root/content"
+chmod -R u+w "$root/.siteman"
 
 # Append .gitignore entries that aren't already present.
 touch "$root/.gitignore"

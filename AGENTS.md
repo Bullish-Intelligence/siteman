@@ -29,7 +29,7 @@ devenv test                  # the gate: runs ci
 `lint`, an offline Syna build of `examples/demo` with `siteman-check`,
 `tests/test-deploy.sh`, `actionlint` on the workflows, and the command tests
 (`test-check.sh`, `test-init-new.sh`, `test-publishdir.sh`,
-`test-deploy-checks.sh`, `test-cli.sh`, `test-extensions.sh`).
+`test-deploy-checks.sh`, `test-cli.sh`, `test-extensions.sh`, `test-layout.sh`).
 
 To add a test script, add its name to the `for t in ...` list in the `ci`
 script in `devenv.nix`, and to the README.
