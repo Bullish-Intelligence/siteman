@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+- Add color tokens to `siteman-default` in `assets/css/siteman-tokens.css`. It has light values and a dark block.
+- Add the site params `[params.siteman.colors.light]` and `[params.siteman.colors.dark]`. The theme emits one `<style>` block for them, before the `siteman/head-extra.html` slot.
+- Let a site shadow the token file with `.siteman/assets/css/siteman-tokens.css`.
+- Add an opt-in docs layout: `params.siteman.layout = "docs"`. It has a sidebar, an article header, a table of contents, and heading anchors.
+- Add the params `root_title`, `sidebar_home`, `docs_label`, and `anchors`.
+- Add an opt-in home hero: `[params.siteman.hero]`.
+- Add the shortcodes `cards` and `card`.
+- Add `tests/test-theme.sh`. It tests the theme features offline.
+- Add a commented example of `[params.siteman]` to the `hugo.toml` that `siteman-init` writes.
+
+All the new features are opt-in. A site that sets no new param renders as before.
+
+### Upgrade from v0.2.2
+
+An existing site holds its own copy of `siteman-default`. `siteman-init` does not
+update that copy. To get the new features, run the update steps in the README
+section "Updating the shipped theme". Copy your local theme edits out of the
+directory first.
+
+The old `:root` color block in `siteman-default.css` moved to
+`siteman-tokens.css`. A site that edited the old copy keeps working.
+
 ## v0.2.2 — 2026-11-29
 
 - Release to test the GitHub Pages deploy workflow. This release has no code changes.

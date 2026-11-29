@@ -120,8 +120,142 @@ The fallback theme is a complete, small theme. It has:
 - Meta tags in the page head: description, canonical URL, and Open Graph
   (`og:`) tags.
 - A light and a dark color scheme. The browser setting selects the scheme.
+- Color tokens in `assets/css/siteman-tokens.css`. Site params and a file
+  override can change them. See "Change the colours".
+- An optional docs layout, with a sidebar and a table of contents. See "Docs
+  layout".
+- An optional home page hero. See "Home hero".
+- The shortcodes `cards` and `card`. See "Cards".
 
-All URLs in the theme work with a `baseURL` that has a subpath.
+All the new features are opt-in. A site that sets none of the new params renders
+as before. All URLs in the theme work with a `baseURL` that has a subpath.
+
+### Change the colours
+
+The stylesheet reads its colours from tokens. Each token is a CSS custom
+property. The tokens live in `assets/css/siteman-tokens.css`. The file has the
+light values, and a dark block under `prefers-color-scheme`.
+
+| Token | Use |
+| --- | --- |
+| `--bg` | Page background. |
+| `--fg` | Body text. |
+| `--muted` | Secondary text, such as dates and captions. |
+| `--accent` | Links and highlights. |
+| `--border` | Lines and rules. |
+| `--code-bg` | Background of code blocks and inline code. |
+| `--tag-bg` | Background of tag chips. |
+| `--accent-contrast` | Text on an `--accent` background, such as a primary button. |
+| `--surface` | Background of panels, such as the sidebar and cards. |
+| `--code-comment` | Code comments. |
+| `--code-keyword` | Code keywords. |
+| `--code-string` | Code strings. |
+| `--code-function` | Code function names. |
+| `--code-number` | Code numbers. |
+
+To change a color, set a param in `.siteman/hugo.toml`. Use the `light` table
+and the `dark` table:
+
+```toml
+[params.siteman.colors.light]
+  accent = "#126b66"
+
+[params.siteman.colors.dark]
+  accent = "#70d4c5"
+```
+
+The allowed keys are `bg`, `fg`, `muted`, `accent`, `border`, `code_bg`,
+`tag_bg`, `accent_contrast`, `surface`, `code_comment`, `code_keyword`,
+`code_string`, `code_function`, and `code_number`. The theme ignores unknown
+keys. It emits one `<style>` block after its stylesheets and before the
+`siteman/head-extra.html` slot. A key that you leave out keeps its default.
+A `light` value applies only when the browser does not ask for dark mode. Set
+the `dark` table to change the dark scheme.
+
+To replace all the tokens, shadow the token file. Copy
+`.siteman/themes/siteman-default/assets/css/siteman-tokens.css` to
+`.siteman/assets/css/siteman-tokens.css` and edit the copy. A site file wins
+over the theme file. To add a layer on top of the tokens, fill the
+`siteman/head-extra.html` slot with a link to your own CSS (see "Template
+slots").
+
+The token file is new. A site that holds an older copy of the theme has no
+`siteman-tokens.css`, and the color params have no effect. Update the shipped
+theme first. See "Updating the shipped theme".
+
+### Docs layout
+
+Set `layout = "docs"` to get a documentation site. The default is `"simple"`.
+
+```toml
+[params.siteman]
+  layout = "docs"
+
+[markup.tableOfContents]
+  startLevel = 2
+  endLevel = 3
+```
+
+The docs layout has:
+
+- A wide page.
+- A left sidebar. It lists the sections ordered by `weight`, then a group of the
+  root pages.
+- An article header with an eyebrow and the page description.
+- A right "on this page" table of contents. On a narrow screen it is a
+  collapsible block.
+- Anchor links on headings.
+
+The site must set `[markup.tableOfContents]` as shown. The table of contents
+reads the heading levels from it.
+
+| Param | Default | Meaning |
+| --- | --- | --- |
+| `layout` | `"simple"` | `"simple"` or `"docs"`. |
+| `root_title` | `"Pages"` | Title of the group of root pages in the sidebar. |
+| `sidebar_home` | `"Home"` | Label of the home link in the sidebar. |
+| `docs_label` | `"Documentation"` | Eyebrow text above the article title. |
+| `anchors` | on in the docs layout, off otherwise | `true` adds anchor links to headings. |
+
+All params sit under `[params.siteman]`. Pages order by `weight`, so give each
+page and section a `weight` in its front matter.
+
+### Home hero
+
+Add a hero block to the home page with `[params.siteman.hero]`:
+
+```toml
+[params.siteman.hero]
+  eyebrow = "Static sites"
+  title   = "My project"
+  lede    = "One sentence that says what the project does."
+
+  [[params.siteman.hero.actions]]
+    text  = "Get started"
+    href  = "quickstart/"
+    style = "primary"
+
+  [[params.siteman.hero.actions]]
+    text  = "Source"
+    href  = "https://github.com/example/project"
+    style = "secondary"
+```
+
+`title` defaults to the site title. `style` is `"primary"` or `"secondary"`.
+A site with no hero table has no hero.
+
+### Cards
+
+The shortcodes `cards` and `card` build a grid of linked cards. A `card` takes
+the params `title` and `href`. Its body is Markdown.
+
+```
+{{< cards >}}
+{{< card title="Quickstart" href="quickstart/" >}}
+Set up the tool.
+{{< /card >}}
+{{< /cards >}}
+```
 
 ### Updating the shipped theme
 
@@ -467,7 +601,8 @@ order:
 4. `tests/test-deploy.sh`.
 5. `actionlint` over `.github/workflows/*.yml`.
 6. The command tests: `test-check.sh`, `test-init-new.sh`, `test-publishdir.sh`,
-   `test-deploy-checks.sh`, `test-cli.sh`, `test-extensions.sh`, and `test-layout.sh`.
+   `test-deploy-checks.sh`, `test-cli.sh`, `test-extensions.sh`, `test-layout.sh`,
+   and `test-theme.sh`.
 
 ### Test scripts
 
@@ -486,6 +621,7 @@ directory and set `GOPROXY=off`. The scripts `test-check.sh`, `test-init-new.sh`
 | `test-cli.sh`           | `--help`, unknown flags, and the side effects of `siteman_sync`. |
 | `test-layout.sh`        | Hidden source directories, application isolation, assets, and preview updates. |
 | `test-extensions.sh`    | The extension contract: hooks, config layering, theme slots, state, helper commands, and the Hugo version check. |
+| `test-theme.sh`         | The `siteman-default` features: color tokens and params, docs layout, home hero, and cards. |
 
 `tests/smoke-consumer.sh` is not part of `ci`. It imports `module/` into a
 second devenv project, as a consumer does, and runs the real devenv wrappers.

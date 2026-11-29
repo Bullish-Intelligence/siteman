@@ -3,7 +3,7 @@
   <head>
     {{ partial "siteman/head.html" . }}
   </head>
-  <body>
+  <body{{ if eq ((site.Params.siteman | default dict).layout | default "simple") "docs" }} class="layout-docs"{{ end }}>
     <a class="skip-link" href="#content">Skip to content</a>
     {{ partial "siteman/header.html" . }}
     <main id="content">{{ block "main" . }}{{ end }}</main>

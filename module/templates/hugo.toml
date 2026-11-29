@@ -21,3 +21,30 @@ theme = ["siteman-default"]
 
 # List a remote theme before siteman-default. siteman-sync fetches its modules.
 # theme = ["github.com/theme-author/theme-name", "siteman-default"]
+
+# Optional siteman-default features. Remove the leading "# " to enable them.
+# For the docs layout, also set the table of contents levels:
+#   [markup.tableOfContents]
+#     startLevel = 2
+#     endLevel = 3
+#
+# [params.siteman]
+#   layout = "docs"            # "simple" (default) or "docs"
+#
+#   [params.siteman.colors.light]
+#     accent = "#126b66"
+#     bg     = "#ffffff"
+#
+#   [params.siteman.colors.dark]
+#     accent = "#70d4c5"
+#     bg     = "#10181a"
+#
+#   [params.siteman.hero]
+#     eyebrow = "Static sites"
+#     title   = "My siteman site"
+#     lede    = "One sentence that says what the site is for."
+#
+#     [[params.siteman.hero.actions]]
+#       text  = "Get started"
+#       href  = "quickstart/"
+#       style = "primary"

@@ -25,7 +25,39 @@
 <link rel="{{ .Rel }}" type="{{ .MediaType.Type }}" href="{{ .Permalink }}" title="{{ $.Site.Title }}">
 {{- end }}
 {{- end }}
+{{- /* Colour tokens first, then the theme styles. A site can shadow either file in .siteman/assets/css/. */ -}}
+{{- with resources.Get "css/siteman-tokens.css" | minify | fingerprint }}
+<link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">
+{{- end }}
 {{- with resources.Get "css/siteman-default.css" | minify | fingerprint }}
 <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">
+{{- end }}
+{{- /* Colour params: [params.siteman.colors.light] and [params.siteman.colors.dark]. Only known token names pass. */ -}}
+{{- $cfg := site.Params.siteman | default dict -}}
+{{- $colors := $cfg.colors | default dict -}}
+{{- $allowed := slice "bg" "fg" "muted" "accent" "border" "code_bg" "tag_bg" "accent_contrast" "surface" "code_comment" "code_keyword" "code_string" "code_function" "code_number" -}}
+{{- $light := "" -}}
+{{- $dark := "" -}}
+{{- range $mode := slice "light" "dark" }}
+  {{- $table := index $colors $mode }}
+  {{- if reflect.IsMap $table }}
+    {{- range $key, $value := $table }}
+      {{- $value = printf "%v" $value }}
+      {{- if and (in $allowed $key) (not (findRE `[<>{};]` $value)) }}
+        {{- $decl := printf "--%s: %s; " (replace $key "_" "-") $value }}
+        {{- if eq $mode "light" }}{{ $light = print $light $decl }}{{ else }}{{ $dark = print $dark $decl }}{{ end }}
+      {{- end }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- if or $light $dark }}
+<style>
+  {{- with $light }}
+  @media not (prefers-color-scheme: dark) { :root { {{ . | safeCSS }}} }
+  {{- end }}
+  {{- with $dark }}
+  @media (prefers-color-scheme: dark) { :root { {{ . | safeCSS }}} }
+  {{- end }}
+</style>
 {{- end }}
 {{ partial "siteman/head-extra.html" . }}
