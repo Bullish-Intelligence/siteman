@@ -1,12 +1,22 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 — 2026-11-29
 
 - Breaking: keep each consumer site inside `.siteman/`, including content,
   assets, Hugo configuration, theme modules, and build output.
 - Run Hugo inside `.siteman/`. Relative Hugo paths now resolve from that directory.
 - Lint `.siteman/content/` and deploy `.siteman/public/` by default.
 - Move the examples and vendored theme snapshot to the hidden layout.
+- Keep theme dependency pins separate from application Go modules.
+- Test hidden assets, application isolation, and preview file updates.
+
+### Upgrade from v0.1.0
+
+Move site content, assets, static files, optional Hugo configuration, module pins,
+and vendored themes into `.siteman/`. Set Hugo directory paths relative to that
+folder. The default `publishDir = "public"` now writes to `.siteman/public/`.
+Update deployment artifact paths to match. Extension hooks still run from the
+repository root. The previous layout has no compatibility mode.
 
 ## v0.1.0 — 2026-11-17
 

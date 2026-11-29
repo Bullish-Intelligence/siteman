@@ -49,7 +49,7 @@ inputs:
   nixpkgs:
     url: github:cachix/devenv-nixpkgs/rolling
   siteman:
-    url: github:bullish-design/siteman
+    url: github:Bullish-Intelligence/siteman?ref=refs/tags/v0.2.0
     flake: false
 imports:
   - siteman/module
