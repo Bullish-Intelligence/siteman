@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.2 — 2026-11-29
+
+- Release to test the GitHub Pages deploy workflow. This release has no code changes.
+
 ## v0.2.1 — 2026-11-29
 
 - Automatically enable GitHub Pages during `siteman-init --deploy=github-pages`.
