@@ -52,3 +52,4 @@ resources/_gen/
 .worktrees
 .jj/
 # devenv.lock and uv.lock stay tracked. Testee needs both.
+/.workspaces/
