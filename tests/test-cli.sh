@@ -24,14 +24,14 @@ site="$scratch/site"
 new_site "$site"
 for cmd in init new sync clean check; do
   run_logged "$log" "$site" "$cmd" --bogus
-  expect_rc 3 "$log" "siteman-$cmd --bogus"
+  expect_rc 2 "$log" "siteman-$cmd --bogus"
   expect_log "$log" "usage: siteman-$cmd" "siteman-$cmd --bogus"
 done
 for cmd in sync clean check; do
   run_logged "$log" "$site" "$cmd" extra
-  expect_rc 3 "$log" "siteman-$cmd extra"
+  expect_rc 2 "$log" "siteman-$cmd extra"
 done
-pass "init, new, sync, clean, and check reject unknown arguments with exit 3"
+pass "init, new, sync, clean, and check reject unknown arguments with exit 2"
 
 # build and serve pass their flags to hugo, so hugo judges them.
 run_logged "$log" "$site" build --bogus-hugo-flag

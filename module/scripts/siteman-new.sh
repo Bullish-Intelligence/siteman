@@ -22,18 +22,18 @@ case "${1:-}" in
   -*)
     echo "siteman-new: unknown option '$1'" >&2
     usage >&2
-    exit 3
+    exit 2
     ;;
   "")
     usage >&2
-    exit 3
+    exit 2
     ;;
 esac
 
 if [ "$#" -gt 1 ]; then
   echo "siteman-new: expected one path, got $#" >&2
   usage >&2
-  exit 3
+  exit 2
 fi
 
 target="$1"

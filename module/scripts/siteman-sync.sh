@@ -22,7 +22,7 @@ case "${1:-}" in
   *)
     echo "siteman-sync: unexpected argument '$1'" >&2
     usage >&2
-    exit 3
+    exit 2
     ;;
 esac
 

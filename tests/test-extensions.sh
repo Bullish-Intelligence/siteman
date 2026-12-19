@@ -60,7 +60,7 @@ for cmd in hugo root publish-dir; do
   expect_log "$log" "usage: siteman-$cmd" "siteman-$cmd --help"
 done
 run_logged "$log" "$plain" root extra
-expect_rc 3 "$log" "siteman-root extra"
+expect_rc 2 "$log" "siteman-root extra"
 pass "siteman-root, siteman-publish-dir, and siteman-hugo work"
 
 # --- the extension directory ------------------------------------------------

@@ -132,8 +132,8 @@ pass "init outside any site needs no --force"
 
 # --- init: bad arguments --------------------------------------------------
 run_logged "$log" "$solo" init --bogus
-expect_rc 3 "$log" "unknown init flag"
-pass "init rejects an unknown flag with exit 3"
+expect_rc 2 "$log" "unknown init flag"
+pass "init rejects an unknown flag with exit 2"
 
 # --- new ------------------------------------------------------------------
 n="$scratch/new-site"
@@ -164,9 +164,9 @@ run_logged "$log" "$n" new posts/first-post
 pass "new does not overwrite an existing file"
 
 run_logged "$log" "$n" new
-expect_rc 3 "$log" "new without a path"
+expect_rc 2 "$log" "new without a path"
 run_logged "$log" "$n" new --bogus
-expect_rc 3 "$log" "new with an unknown flag"
-pass "new rejects a missing path and unknown flags with exit 3"
+expect_rc 2 "$log" "new with an unknown flag"
+pass "new rejects a missing path and unknown flags with exit 2"
 
 echo "ALL INIT/NEW CASES PASSED"

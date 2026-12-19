@@ -49,7 +49,7 @@ inputs:
   nixpkgs:
     url: github:cachix/devenv-nixpkgs/rolling
   siteman:
-    url: github:Bullish-Intelligence/siteman?ref=refs/tags/v0.3.0
+    url: github:Bullish-Intelligence/siteman?ref=refs/tags/v0.4.0
     flake: false
 imports:
   - siteman/module
@@ -84,9 +84,19 @@ siteman-check       # lint markdown + check for broken links
 Every command accepts `--help` (or `-h`), also outside a site. `siteman-init`,
 `siteman-new`, `siteman-sync`, `siteman-clean`, `siteman-check`,
 `siteman-root`, and `siteman-publish-dir` reject an unknown flag with exit code
-3. `siteman-build`, `siteman-serve`, and `siteman-hugo` pass their flags to
+2. `siteman-build`, `siteman-serve`, and `siteman-hugo` pass their flags to
 Hugo, so Hugo judges them. `siteman-hugo` prints its usage only when `--help`
 or `-h` is its sole argument.
+
+## Exit codes
+
+siteman follows the mancore contract (`mancore.exits`) and uses no other code.
+
+| Code | Meaning | siteman |
+|---|---|---|
+| `0` | clean | The command did its work. |
+| `1` | finding | A build, a check, or a hook failed. |
+| `2` | fault | The invocation is wrong, for example an unknown flag. |
 
 ## What `siteman-init` creates
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.0 — 2026-12-18
+
+- Change the usage exit code from 3 to 2. `siteman-init`, `siteman-new`, `siteman-sync`, `siteman-clean`, `siteman-check`, `siteman-root`, and `siteman-publish-dir` now exit 2 on an unknown flag or a missing argument. Exit 3 no longer exists.
+- Follow the mancore exit contract (`mancore.exits`): `0` clean, `1` finding, `2` fault. siteman does not import mancore.
+- Ignore `.devman/*` in Git, except `.devman/project.toml`.
+
 ## v0.3.0 — 2026-11-29
 
 - Add color tokens to `siteman-default` in `assets/css/siteman-tokens.css`. It has light values and a dark block.

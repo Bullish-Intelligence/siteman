@@ -47,7 +47,8 @@ resources/_gen/
 .agents
 .claude
 .loci
-.devman
+/.devman/*
+!/.devman/project.toml
 .gitman
 .worktrees
 .jj/

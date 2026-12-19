@@ -29,7 +29,7 @@ USAGE
 
 usage_error() {
   usage >&2
-  exit 3
+  exit 2
 }
 
 while [ "$#" -gt 0 ]; do
@@ -60,7 +60,7 @@ done
 
 if [ -n "$deploy_target" ] && [ "$deploy_target" != "github-pages" ]; then
   echo "siteman: unsupported deploy target '$deploy_target' (supported: github-pages)" >&2
-  exit 3
+  exit 2
 fi
 
 # Refuse to start a nested site inside a directory that already belongs to a

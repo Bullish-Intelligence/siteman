@@ -79,3 +79,9 @@ rules protect it:
 - `tests/test-extensions.sh` tests the scripts with a hand-made extension
   directory. `tests/smoke-consumer.sh` tests the Nix rendering. Run the smoke
   test after a change to `module/devenv.nix` or `module/lib/extensions.nix`.
+
+## Exit codes
+
+siteman follows the mancore contract (`mancore.exits`): `0` clean, `1` finding, `2` fault, `130` interrupt. siteman
+is Bash and does not import mancore. A script uses no other code. A usage error (an unknown flag, a missing
+argument) exits 2.
