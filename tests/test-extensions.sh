@@ -53,7 +53,7 @@ mkdir -p "$plain/.siteman/content/posts/deep"
 [ "$(in_site "$plain" publish-dir)" = "$plain/.siteman/public" ] || fail "siteman-publish-dir printed a wrong path"
 in_site "$plain" hugo config --format json | grep -q '"publishdir": "public"' || fail "siteman-hugo did not pass its arguments"
 run_logged "$log" "$scratch" root
-expect_rc 1 "$log" "siteman-root outside a site"
+expect_rc 2 "$log" "siteman-root outside a site"
 for cmd in hugo root publish-dir; do
   run_logged "$log" "$scratch" "$cmd" --help
   expect_rc 0 "$log" "siteman-$cmd --help"
@@ -153,10 +153,12 @@ expect_log "$log" "skipping extension check hooks" "failing post-build hook in c
 pass "a failing post-build hook fails siteman-check and skips the check hooks"
 
 # --- a failing hook stops the build -----------------------------------------
+# Outside siteman-check a failing hook is a fault: exit 2. In siteman-check it is
+# a finding: exit 1.
 rm -rf "$site/.siteman/public"
 : >"$ORDER_LOG"
 FAIL_AT=alpha:pre-build run_logged "$log" "$site" build
-expect_rc 1 "$log" "build with a failing pre-build hook"
+expect_rc 2 "$log" "build with a failing pre-build hook"
 expect_log "$log" "extension 'alpha' failed at stage 'pre-build' (exit 7)" "failing pre-build hook"
 expect_log "$log" "pre-build hook failed; build stopped" "failing pre-build hook"
 [ "$(stages)" = "alpha|pre-build " ] || fail "later hooks ran after a failing pre-build hook: $(stages)"
@@ -165,13 +167,13 @@ FAIL_AT=beta:pre-build run_logged "$log" "$site" check
 expect_rc 1 "$log" "check with a failing pre-build hook"
 expect_log "$log" "build failed" "check with a failing pre-build hook"
 FAIL_AT=alpha:post-build run_logged "$log" "$site" build
-expect_rc 1 "$log" "build with a failing post-build hook"
+expect_rc 2 "$log" "build with a failing post-build hook"
 pass "a failing pre-build hook stops the build; a failing post-build hook fails it"
 
 # --- serve runs the pre-build hooks once ------------------------------------
 : >"$ORDER_LOG"
 FAIL_AT=alpha:pre-build run_logged "$log" "$site" serve
-expect_rc 1 "$log" "serve with a failing pre-build hook"
+expect_rc 2 "$log" "serve with a failing pre-build hook"
 expect_log "$log" "server not started" "serve with a failing pre-build hook"
 rc=0
 timeout 8 bash -c "cd '$site' && bash '$SITEMAN_ROOT/scripts/siteman-serve.sh' --port 0 --disableLiveReload" >"$log" 2>&1 || rc=$?
@@ -186,7 +188,7 @@ pass "serve runs the pre-build hooks before it starts and stops on a failure"
 [ -f "$site/.siteman/ext/alpha/init.marker" ] || fail "no extension state to clean"
 : >"$ORDER_LOG"
 FAIL_AT=beta:clean run_logged "$log" "$site" clean
-expect_rc 1 "$log" "clean with a failing clean hook"
+expect_rc 2 "$log" "clean with a failing clean hook"
 [ ! -e "$site/.siteman/ext" ] || fail "clean left .siteman/ext/ after a failing clean hook"
 [ ! -e "$site/.siteman/public" ] || fail "clean left public/ after a failing clean hook"
 [ "$(stages)" = "alpha|clean beta|clean " ] || fail "clean hooks ran as: $(stages)"
@@ -203,13 +205,13 @@ printf '#!/usr/bin/env bash\necho "hugo v0.100.0+extended linux/amd64"\n' >"$stu
 chmod +x "$stub/hugo"
 for cmd in build check serve; do
   PATH="$stub:$PATH" run_logged "$log" "$site" "$cmd"
-  expect_rc 1 "$log" "$cmd with an old Hugo"
+  expect_rc 2 "$log" "$cmd with an old Hugo"
   expect_log "$log" "Hugo 0.100.0 is too old" "$cmd with an old Hugo"
   expect_log "$log" "0.158.0 or newer" "$cmd with an old Hugo"
 done
 printf '#!/usr/bin/env bash\necho "hugo v0.170.0 linux/amd64"\n' >"$stub/hugo"
 PATH="$stub:$PATH" run_logged "$log" "$site" build
-expect_rc 1 "$log" "build with a non-extended Hugo"
+expect_rc 2 "$log" "build with a non-extended Hugo"
 expect_log "$log" "not the extended build" "build with a non-extended Hugo"
 printf '#!/usr/bin/env bash\necho "hugo v0.158.0+extended linux/amd64"\nexit 0\n' >"$stub/hugo"
 (

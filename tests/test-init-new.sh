@@ -37,7 +37,7 @@ grep -q 'class=sidebar-section' "$site/.siteman/public/docs/getting-started/inde
 pass "a fresh site builds with the docs layout and a sidebar"
 
 run_logged "$log" "$site" init
-expect_rc 1 "$log" "second init"
+expect_rc 2 "$log" "second init"
 expect_log "$log" "already exists" "second init"
 pass "init without --force refuses to re-run in a site"
 
@@ -107,14 +107,14 @@ pass ".gitignore entries are appended once and user lines stay"
 sub="$site/docs/deep"
 mkdir -p "$sub"
 run_logged "$log" "$sub" init
-expect_rc 1 "$log" "init in a subdirectory"
+expect_rc 2 "$log" "init in a subdirectory"
 expect_log "$log" "already a siteman site" "init in a subdirectory"
 [ ! -e "$sub/.siteman" ] || fail "refused init still created .siteman/"
 [ ! -e "$sub/.siteman/content" ] || fail "refused init still created content/"
 pass "init in a subdirectory of a site refuses and writes nothing"
 
 run_logged "$log" "$sub" init --deploy=github-pages
-expect_rc 1 "$log" "deploy init in a subdirectory"
+expect_rc 2 "$log" "deploy init in a subdirectory"
 [ ! -e "$sub/.github" ] || fail "refused deploy init still wrote .github/"
 pass "deploy scaffold in a subdirectory of a site refuses too"
 

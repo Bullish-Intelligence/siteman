@@ -9,7 +9,7 @@ usage() {
 usage: siteman-root
 
 Print the absolute path of the site root: the nearest directory, from the
-current one upward, that holds .siteman/. Exit 1 outside a site.
+current one upward, that holds .siteman/. Exit 2 outside a site.
 USAGE
 }
 

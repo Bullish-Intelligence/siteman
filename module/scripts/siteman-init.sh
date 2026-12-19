@@ -71,7 +71,7 @@ if [ ! -d "$root/.siteman" ] && [ "$force" -ne 1 ]; then
   if parent_site="$(cd .. && siteman_find_root 2>/dev/null)"; then
     echo "siteman: $parent_site is already a siteman site." >&2
     echo "  Run siteman-init there, or pass --force to create a nested site here." >&2
-    exit 1
+    exit 2
   fi
 fi
 
@@ -83,7 +83,7 @@ fi
 
 if [ -d "$root/.siteman" ] && [ "$force" -ne 1 ]; then
   echo "siteman: .siteman/ already exists (use --force to refresh config)." >&2
-  exit 1
+  exit 2
 fi
 
 # Starter content only belongs in a fresh scaffold. A site that already has a
@@ -157,7 +157,7 @@ done < <(
 # Extension init hooks run last, with the site complete.
 if ! siteman_run_hooks init; then
   echo "siteman: init hook failed" >&2
-  exit 1
+  exit 2
 fi
 
 echo "siteman: initialized."

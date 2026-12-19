@@ -49,7 +49,7 @@ inputs:
   nixpkgs:
     url: github:cachix/devenv-nixpkgs/rolling
   siteman:
-    url: github:Bullish-Intelligence/siteman?ref=refs/tags/v0.4.0
+    url: github:Bullish-Intelligence/siteman?ref=refs/tags/v0.4.1
     flake: false
 imports:
   - siteman/module
@@ -95,8 +95,10 @@ siteman follows the mancore contract (`mancore.exits`) and uses no other code.
 | Code | Meaning | siteman |
 |---|---|---|
 | `0` | clean | The command did its work. |
-| `1` | finding | A build, a check, or a hook failed. |
-| `2` | fault | The invocation is wrong, for example an unknown flag. |
+| `1` | finding | `siteman-check` reports a problem in the site: a lint error, a broken link, a bad deploy workflow, or a failing `check`, `pre-build`, or `post-build` hook. |
+| `2` | fault | The command cannot do its work. This covers a wrong invocation (an unknown flag), a missing site or tool (outside a site, Hugo missing or too old), a config Hugo cannot read, a failed build or theme sync, a failed GitHub setup, and a failing hook outside `siteman-check`. |
+
+`siteman-hugo`, `siteman-new`, and `siteman-serve` return the exit code of Hugo.
 
 ## What `siteman-init` creates
 
@@ -419,11 +421,11 @@ extensions for one stage, in extension-name order.
 
 | Stage | Runs | On failure |
 | --- | --- | --- |
-| `init` | At the end of `siteman-init`, with the site complete. | `siteman-init` exits 1. |
-| `pre-build` | In `siteman-build`, `siteman-serve`, and `siteman-check`, after theme sync and before Hugo. `siteman-check` runs it after its content lint. `siteman-serve` runs it once, before the server starts. | The command stops with exit 1. Hugo does not run. Later hooks do not run. |
-| `post-build` | In `siteman-build` and `siteman-check`, after Hugo. | `siteman-build` exits 1. `siteman-check` sets exit 1 and skips the `check` hooks. |
+| `init` | At the end of `siteman-init`, with the site complete. | `siteman-init` exits 2. |
+| `pre-build` | In `siteman-build`, `siteman-serve`, and `siteman-check`, after theme sync and before Hugo. `siteman-check` runs it after its content lint. `siteman-serve` runs it once, before the server starts. | `siteman-build` and `siteman-serve` stop with exit 2. `siteman-check` stops with exit 1. Hugo does not run. Later hooks do not run. |
+| `post-build` | In `siteman-build` and `siteman-check`, after Hugo. | `siteman-build` exits 2. `siteman-check` sets exit 1 and skips the `check` hooks. |
 | `check` | In `siteman-check`, after the link check. | `siteman-check` exits 1. Every `check` hook runs, so one run shows all problems. |
-| `clean` | At the start of `siteman-clean`, before the removal. | The removal still happens. `siteman-clean` exits 1. Every `clean` hook runs. |
+| `clean` | At the start of `siteman-clean`, before the removal. | The removal still happens. `siteman-clean` exits 2. Every `clean` hook runs. |
 
 A hook runs in the site root. It is an executable that exits 0 on success.
 siteman exports these variables to it:
@@ -550,8 +552,9 @@ siteman-check
 ```
 
 It runs three content checks and, when a deploy workflow exists, validates that
-workflow too. It runs every check, reports all problems, and then exits non-zero
-if any check failed:
+workflow too. It runs every check, reports all problems, and then exits 1
+if any check found a problem. It exits 2 when it cannot run, for example when the
+site does not build:
 
 - **Markdown lint** of `.siteman/content/` via
   [`markdownlint-cli2`](https://github.com/DavidAnson/markdownlint-cli2)

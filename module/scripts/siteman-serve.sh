@@ -27,6 +27,6 @@ siteman_preflight
 siteman_sync
 if ! siteman_run_hooks pre-build; then
   echo "siteman: pre-build hook failed; server not started" >&2
-  exit 1
+  exit 2
 fi
 siteman_hugo server --buildDrafts --buildFuture "$@"

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.1 — 2026-12-18
+
+- Exit 2 for a fault. Before, these cases exited 1: outside a site, Hugo missing, too old, or not extended, a config that Hugo cannot read, a failed theme sync, a failed build, a failed GitHub Pages setup, `siteman-init` on an existing site, and a failing hook outside `siteman-check`.
+- Keep exit 1 for a finding: a lint error, a broken link, a bad deploy workflow, or a failing `check`, `pre-build`, or `post-build` hook in `siteman-check`.
+- `siteman-check` exits 2 when the site does not build or when it cannot read `publishDir`.
+- Update the tests, the README exit table, and `AGENTS.md`.
+
 ## v0.4.0 — 2026-12-18
 
 - Change the usage exit code from 3 to 2. `siteman-init`, `siteman-new`, `siteman-sync`, `siteman-clean`, `siteman-check`, `siteman-root`, and `siteman-publish-dir` now exit 2 on an unknown flag or a missing argument. Exit 3 no longer exists.

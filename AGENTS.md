@@ -85,3 +85,9 @@ rules protect it:
 siteman follows the mancore contract (`mancore.exits`): `0` clean, `1` finding, `2` fault, `130` interrupt. siteman
 is Bash and does not import mancore. A script uses no other code. A usage error (an unknown flag, a missing
 argument) exits 2.
+
+A fault exits 2: outside a site, Hugo missing or too old, a config Hugo cannot read, a failed build or sync, a failed
+GitHub setup, a failing hook outside `siteman-check`. A finding exits 1: only `siteman-check` reports one, including a
+failing hook of the `pre-build`, `post-build`, or `check` stage. `siteman-hugo`, `siteman-new`, and `siteman-serve` return
+the Hugo exit code. `module/lib/common.sh` functions return 2 for a fault; `siteman_run_hooks` returns 1 for "a hook
+failed" and the caller picks the class.

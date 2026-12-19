@@ -1,24 +1,27 @@
 #!/usr/bin/env bash
 # GitHub Pages setup and workflow validation.
+#
+# Setup errors (gh, origin, access) are faults: return 2. The check returns 1
+# when the workflow has a problem (a finding) and 2 when it cannot run.
 
 siteman_deploy_configure_pages() {
   local root="$1" origin repo_url host repo response build_type method
 
   if ! command -v gh >/dev/null 2>&1; then
     echo "siteman: GitHub CLI is missing; enter the devenv shell and retry" >&2
-    return 1
+    return 2
   fi
   if ! origin="$(git -C "$root" remote get-url origin 2>/dev/null)"; then
     echo "siteman: add a GitHub origin remote, then retry deployment setup" >&2
-    return 1
+    return 2
   fi
   if ! repo_url="$(gh repo view "$origin" --json url --jq .url)"; then
     echo "siteman: cannot access origin; authenticate with gh auth login, then retry" >&2
-    return 1
+    return 2
   fi
   if [[ ! "$repo_url" =~ ^https://([^/]+)/([^/]+/[^/]+)$ ]]; then
     echo "siteman: GitHub returned an invalid repository URL: $repo_url" >&2
-    return 1
+    return 2
   fi
   host="${BASH_REMATCH[1]}"
   repo="${BASH_REMATCH[2]}"
@@ -35,7 +38,7 @@ siteman_deploy_configure_pages() {
   else
     printf '%s\n' "$response" >&2
     echo "siteman: cannot read GitHub Pages settings; check repository access and retry" >&2
-    return 1
+    return 2
   fi
 
   # Change only the build source. Preserve custom domains and HTTPS settings.
@@ -48,7 +51,7 @@ siteman_deploy_configure_pages() {
       echo "siteman: the token needs repo scope, or Pages write and Administration write permissions" >&2
     fi
     echo "siteman: resolve this error, then rerun siteman-init --deploy=github-pages" >&2
-    return 1
+    return 2
   fi
   echo "siteman: configured GitHub Pages to use GitHub Actions for $repo"
 }
@@ -110,10 +113,10 @@ siteman_deploy_normalize_path() {
 }
 
 siteman_deploy_check() {
-  local root workflow rc=0 publish_dir artifact_path normalized_publish normalized_artifact
+  local root workflow rc=0 fault=0 publish_dir artifact_path normalized_publish normalized_artifact
   local -a workflows
 
-  root="$(siteman_find_root)" || return 1
+  root="$(siteman_find_root)" || return 2
   shopt -s nullglob
   workflows=("$root"/.github/workflows/siteman-deploy-*.yml)
   shopt -u nullglob
@@ -153,7 +156,7 @@ siteman_deploy_check() {
       fi
     else
       echo "    FAIL: Hugo could not read publishDir from .siteman/hugo.toml" >&2
-      rc=1
+      fault=1
     fi
 
     if awk '/run:/ && /siteman-build/ && /--baseURL/ && /steps\.pages\.outputs\.base_url/ { found = 1 }
@@ -202,5 +205,6 @@ siteman_deploy_check() {
   fi
 
   echo "siteman: GitHub settings are configured by siteman-init --deploy=github-pages"
+  [ "$fault" -eq 0 ] || return 2
   return "$rc"
 }

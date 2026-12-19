@@ -9,7 +9,7 @@ usage() {
 usage: siteman-publish-dir
 
 Print the publish directory as an absolute path, as Hugo resolves publishDir
-from the site config and the extension config. Exit 1 when Hugo cannot read
+from the site config and the extension config. Exit 2 when Hugo cannot read
 the config.
 USAGE
 }

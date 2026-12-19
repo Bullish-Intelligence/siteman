@@ -71,11 +71,11 @@ expect_rc 0 "$log" "site without content/"
 expect_log "$log" "no .siteman/content/ directory" "site without content/"
 pass "a site without content/ skips lint and passes"
 
-# A failed build exits 1 before the link check.
+# A failed build is a fault: exit 2 before the link check.
 mkdir -p "$site/.siteman/content"
 printf 'this = is not [valid toml\n' >"$site/.siteman/hugo.toml"
 run_logged "$log" "$site" check
-expect_rc 1 "$log" "broken hugo.toml"
-pass "a build failure exits 1"
+expect_rc 2 "$log" "broken hugo.toml"
+pass "a build failure exits 2"
 
 echo "ALL CHECK CASES PASSED"

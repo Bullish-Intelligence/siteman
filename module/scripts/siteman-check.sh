@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build the site and validate it: markdown lint (authored content) + broken-link
 # check (rendered output). Runs BOTH checks even if the first fails, then exits
-# non-zero if either reported a problem.
+# 1 if either reported a problem (a finding) or 2 when the check could not run
+# (a fault).
 set -uo pipefail
 # shellcheck source=../lib/common.sh
 source "$SITEMAN_ROOT/lib/common.sh"
@@ -23,7 +24,8 @@ a broken-link check on the rendered publish directory (publishDir in
 The pre-build hooks of the site extensions run before the build, the post-build
 hooks after it, and the check hooks after the link check. A failing check hook
 fails the check.
-Exit 0 when all checks pass, 1 when any check fails.
+Exit 0 when all checks pass, 1 when any check reports a problem (a finding),
+2 when the check cannot run (usage, config, or environment fault).
 USAGE
 }
 
@@ -40,12 +42,13 @@ case "${1:-}" in
     ;;
 esac
 
-root="$(siteman_find_root)" || exit 1
-cd "$root" || exit 1
+root="$(siteman_find_root)" || exit 2
+cd "$root" || exit 2
 
-siteman_preflight || exit 1
+siteman_preflight || exit 2
 
-rc=0
+rc=0 # 1 once a check reports a finding
+fault=0 # 1 once a check cannot run
 
 if [ -d .siteman/content ]; then
   echo "siteman: linting markdown…"
@@ -59,9 +62,19 @@ fi
 echo "siteman: building…"
 # --cleanDestinationDir removes stale files from the publish dir so the link check runs
 # against exactly the current site (e.g. a deleted page can't leave a dead link).
-if ! { siteman_sync && siteman_run_hooks pre-build && siteman_hugo --gc --minify --cleanDestinationDir; }; then
+# A failing pre-build hook is a finding. A sync or Hugo failure is a fault: the
+# site does not build, so nothing can be checked.
+if ! siteman_sync; then
+  echo "siteman: build failed" >&2
+  exit 2
+fi
+if ! siteman_run_hooks pre-build; then
   echo "siteman: build failed" >&2
   exit 1
+fi
+if ! siteman_hugo --gc --minify --cleanDestinationDir; then
+  echo "siteman: build failed" >&2
+  exit 2
 fi
 
 # A failing post-build hook leaves the output in doubt, so the extension check
@@ -79,7 +92,7 @@ if publish_path="$(siteman_publish_path)"; then
   htmltest -c .siteman/htmltest.yml "$publish_path" || rc=1
 else
   echo "siteman: could not read publishDir from .siteman/hugo.toml" >&2
-  rc=1
+  fault=1
 fi
 
 if [ "$post_build_ok" -eq 1 ]; then
@@ -89,8 +102,17 @@ else
 fi
 
 # The deploy pass is silent when this site has no siteman-managed workflow.
-siteman_deploy_check || rc=1
+siteman_deploy_check
+case $? in
+  0) ;;
+  2) fault=1 ;;
+  *) rc=1 ;;
+esac
 
+if [ "$fault" -eq 1 ]; then
+  echo "siteman: checks could not run" >&2
+  exit 2
+fi
 if [ "$rc" -eq 0 ]; then
   echo "siteman: all checks passed"
 else

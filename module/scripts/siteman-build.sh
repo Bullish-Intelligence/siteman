@@ -13,7 +13,7 @@ Build the site for production (--gc --minify) into the publish directory
 pass through to hugo, e.g. siteman-build --baseURL https://example.com/.
 
 The build runs the pre-build hooks of the site extensions before Hugo and the
-post-build hooks after it. A failing hook stops the build with exit code 1.
+post-build hooks after it. A failing hook stops the build with exit code 2.
 USAGE
 }
 
@@ -28,12 +28,12 @@ siteman_preflight
 siteman_sync
 if ! siteman_run_hooks pre-build; then
   echo "siteman: pre-build hook failed; build stopped" >&2
-  exit 1
+  exit 2
 fi
-siteman_hugo --gc --minify "$@"
+siteman_hugo --gc --minify "$@" || exit 2
 if ! siteman_run_hooks post-build; then
   echo "siteman: post-build hook failed" >&2
-  exit 1
+  exit 2
 fi
 
 root="$(siteman_find_root)"

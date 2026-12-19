@@ -31,9 +31,9 @@ esac
 root="$(siteman_find_root)"
 
 # Clean hooks run first, so they can read the state they clean. A failing hook
-# does not stop the removal. It makes the exit code 1.
+# does not stop the removal. It makes the exit code 2.
 hook_rc=0
-siteman_run_hooks clean || hook_rc=1
+siteman_run_hooks clean || hook_rc=2
 
 # Resolve the real publish directory. If Hugo cannot read the config (for
 # example, a broken theme), fall back to the default so clean still works.
