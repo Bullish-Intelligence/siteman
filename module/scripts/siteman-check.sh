@@ -47,7 +47,7 @@ cd "$root" || exit 2
 
 siteman_preflight || exit 2
 
-rc=0 # 1 once a check reports a finding
+rc=0    # 1 once a check reports a finding
 fault=0 # 1 once a check cannot run
 
 if [ -d .siteman/content ]; then
